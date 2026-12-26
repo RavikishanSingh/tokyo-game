@@ -1,0 +1,210 @@
+{
+  "updatedAt": "2026-12-26T11:18:19.886Z",
+  "count": 34,
+  "models": [
+    {
+      "file": "/assets/models/car_kei.glb",
+      "name": "car_kei.glb",
+      "bytes": 2078568,
+      "license": "mint.gg free-3d-models (CC0 1.0)"
+    },
+    {
+      "file": "/assets/models/car_police.glb",
+      "name": "car_police.glb",
+      "bytes": 2117364,
+      "license": "mint.gg free-3d-models (CC0 1.0)"
+    },
+    {
+      "file": "/assets/models/car_sports.glb",
+      "name": "car_sports.glb",
+      "bytes": 1681572,
+      "license": "Three.js MIT (ferrari.glb)"
+    },
+    {
+      "file": "/assets/models/car_suv.glb",
+      "name": "car_suv.glb",
+      "bytes": 1714920,
+      "license": "mint.gg free-3d-models (CC0 1.0)"
+    },
+    {
+      "file": "/assets/models/car_taxi.glb",
+      "name": "car_taxi.glb",
+      "bytes": 1922080,
+      "license": "mint.gg free-3d-models (CC0 1.0)"
+    },
+    {
+      "file": "/assets/models/env_shibuya_concrete_towers.glb",
+      "name": "env_shibuya_concrete_towers.glb",
+      "bytes": 1736228,
+      "license": "Original sculpted Tokyo asset (MIT)"
+    },
+    {
+      "file": "/assets/models/env_shibuya_dark_towers.glb",
+      "name": "env_shibuya_dark_towers.glb",
+      "bytes": 466980,
+      "license": "Original sculpted Tokyo asset (MIT)"
+    },
+    {
+      "file": "/assets/models/env_shibuya_expressway.glb",
+      "name": "env_shibuya_expressway.glb",
+      "bytes": 89376,
+      "license": "Original sculpted Tokyo asset (MIT)"
+    },
+    {
+      "file": "/assets/models/env_shibuya_glass_towers.glb",
+      "name": "env_shibuya_glass_towers.glb",
+      "bytes": 385464,
+      "license": "Original sculpted Tokyo asset (MIT)"
+    },
+    {
+      "file": "/assets/models/env_shibuya_parks.glb",
+      "name": "env_shibuya_parks.glb",
+      "bytes": 3184,
+      "license": "Original sculpted Tokyo asset (MIT)"
+    },
+    {
+      "file": "/assets/models/env_shibuya_rails.glb",
+      "name": "env_shibuya_rails.glb",
+      "bytes": 31304,
+      "license": "Original sculpted Tokyo asset (MIT)"
+    },
+    {
+      "file": "/assets/models/env_shibuya_roads.glb",
+      "name": "env_shibuya_roads.glb",
+      "bytes": 320956,
+      "license": "Original sculpted Tokyo asset (MIT)"
+    },
+    {
+      "file": "/assets/models/env_shibuya_warm_buildings.glb",
+      "name": "env_shibuya_warm_buildings.glb",
+      "bytes": 1336776,
+      "license": "Original sculpted Tokyo asset (MIT)"
+    },
+    {
+      "file": "/assets/models/env_tokyo_bay_waterfront.glb",
+      "name": "env_tokyo_bay_waterfront.glb",
+      "bytes": 223188,
+      "license": "Original sculpted Tokyo asset (MIT)"
+    },
+    {
+      "file": "/assets/models/human_ped.glb",
+      "name": "human_ped.glb",
+      "bytes": 438044,
+      "license": "Khronos glTF-Sample-Assets (CesiumMan.glb, CC BY 4.0)"
+    },
+    {
+      "file": "/assets/models/human_player.glb",
+      "name": "human_player.glb",
+      "bytes": 2160468,
+      "license": "Three.js MIT (Soldier.glb)"
+    },
+    {
+      "file": "/assets/models/landmark_rainbow_bridge.glb",
+      "name": "landmark_rainbow_bridge.glb",
+      "bytes": 120396,
+      "license": "Original sculpted Tokyo asset (MIT)"
+    },
+    {
+      "file": "/assets/models/landmark_scramble_decal.glb",
+      "name": "landmark_scramble_decal.glb",
+      "bytes": 246296,
+      "license": "Original sculpted Tokyo asset (MIT)"
+    },
+    {
+      "file": "/assets/models/landmark_tokyo_tower.glb",
+      "name": "landmark_tokyo_tower.glb",
+      "bytes": 293888,
+      "license": "Original sculpted Tokyo asset (MIT)"
+    },
+    {
+      "file": "/assets/models/plateau_shibuya_ne.glb",
+      "name": "plateau_shibuya_ne.glb",
+      "bytes": 2968940,
+      "license": "MLIT Project PLATEAU / codepawl (CC-BY-4.0)"
+    },
+    {
+      "file": "/assets/models/plateau_shibuya_ne_col.glb",
+      "name": "plateau_shibuya_ne_col.glb",
+      "bytes": 1681712,
+      "license": "MLIT Project PLATEAU / codepawl (CC-BY-4.0)"
+    },
+    {
+      "file": "/assets/models/plateau_shibuya_nw.glb",
+      "name": "plateau_shibuya_nw.glb",
+      "bytes": 2985672,
+      "license": "MLIT Project PLATEAU / codepawl (CC-BY-4.0)"
+    },
+    {
+      "file": "/assets/models/plateau_shibuya_nw_col.glb",
+      "name": "plateau_shibuya_nw_col.glb",
+      "bytes": 1857812,
+      "license": "MLIT Project PLATEAU / codepawl (CC-BY-4.0)"
+    },
+    {
+      "file": "/assets/models/plateau_shibuya_se.glb",
+      "name": "plateau_shibuya_se.glb",
+      "bytes": 2695368,
+      "license": "MLIT Project PLATEAU / codepawl (CC-BY-4.0)"
+    },
+    {
+      "file": "/assets/models/plateau_shibuya_sw.glb",
+      "name": "plateau_shibuya_sw.glb",
+      "bytes": 3259384,
+      "license": "MLIT Project PLATEAU / codepawl (CC-BY-4.0)"
+    },
+    {
+      "file": "/assets/models/prop_bench.glb",
+      "name": "prop_bench.glb",
+      "bytes": 1909732,
+      "license": "mint.gg free-3d-models (CC0 1.0)"
+    },
+    {
+      "file": "/assets/models/prop_buoy.glb",
+      "name": "prop_buoy.glb",
+      "bytes": 18976,
+      "license": "Original sculpted Tokyo asset (MIT)"
+    },
+    {
+      "file": "/assets/models/prop_guardrail.glb",
+      "name": "prop_guardrail.glb",
+      "bytes": 1889668,
+      "license": "mint.gg free-3d-models (CC0 1.0)"
+    },
+    {
+      "file": "/assets/models/prop_jr_yamanote_train.glb",
+      "name": "prop_jr_yamanote_train.glb",
+      "bytes": 1919096,
+      "license": "mint.gg free-3d-models (CC0 1.0)"
+    },
+    {
+      "file": "/assets/models/prop_streetlight.glb",
+      "name": "prop_streetlight.glb",
+      "bytes": 1262756,
+      "license": "mint.gg free-3d-models (CC0 1.0)"
+    },
+    {
+      "file": "/assets/models/prop_traffic_signal.glb",
+      "name": "prop_traffic_signal.glb",
+      "bytes": 1582472,
+      "license": "mint.gg free-3d-models (CC0 1.0)"
+    },
+    {
+      "file": "/assets/models/prop_tree_green.glb",
+      "name": "prop_tree_green.glb",
+      "bytes": 3329444,
+      "license": "mint.gg free-3d-models (CC0 1.0)"
+    },
+    {
+      "file": "/assets/models/prop_tree_sakura.glb",
+      "name": "prop_tree_sakura.glb",
+      "bytes": 2869868,
+      "license": "mint.gg free-3d-models (CC0 1.0)"
+    },
+    {
+      "file": "/assets/models/prop_vending_machine.glb",
+      "name": "prop_vending_machine.glb",
+      "bytes": 1369864,
+      "license": "mint.gg free-3d-models (CC0 1.0)"
+    }
+  ]
+}
