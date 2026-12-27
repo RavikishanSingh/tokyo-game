@@ -4,17 +4,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        display: ['"Space Grotesk"', '"Noto Sans JP"', 'system-ui', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
-        jp: ['"Noto Sans JP"', 'system-ui', 'sans-serif'],
-      },
-      colors: {
-        neon: {
-          cyan: '#00f0ff',
-          pink: '#ff2e7a',
-          amber: '#fbbf24',
-          violet: '#8b5cf6',
-        },
+        display: ['"Segoe UI"', '"Yu Gothic UI"', 'system-ui', 'sans-serif'],
+        mono: ['"Cascadia Code"', '"Consolas"', 'ui-monospace', 'monospace'],
       },
     },
   },
