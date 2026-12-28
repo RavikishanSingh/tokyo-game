@@ -70,7 +70,7 @@ export const PauseGarageModal: React.FC<PauseGarageModalProps> = ({ engineRef })
       <div className="hud-glass rounded-2xl max-w-4xl w-full p-4 sm:p-5 border border-white/20 max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-3 border-b border-white/10">
           <div>
-            <div className="text-[9px] font-bold tracking-[0.28em] text-sky-300">SHUTO // HORIZON</div>
+            <div className="text-[9px] font-bold tracking-[0.28em] text-sky-300">TOKYO // HORIZON</div>
             <h2 className="text-xl font-black italic tracking-tight">GARAGE · EVENTS · SETTINGS</h2>
           </div>
           <button

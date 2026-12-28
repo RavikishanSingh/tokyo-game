@@ -33,7 +33,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({ engineRef }) => {
             <span>{hud.backend} · VERDANT CYBERPUNK TOKYO</span>
           </div>
           <h1 className="text-4xl sm:text-6xl font-black italic tracking-tighter leading-none text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]">
-            SHUTO <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-sky-300 to-rose-400">HORIZON</span>
+            TOKYO <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-sky-300 to-rose-400">HORIZON</span>
           </h1>
           <p className="text-[11px] sm:text-xs tracking-[0.2em] text-white/80 mt-1.5 font-medium drop-shadow">
             NEO-TOKYO · DRAGONS · WATERFALLS · DRIFT · FREE ROAM
@@ -99,15 +99,25 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({ engineRef }) => {
           </div>
         </div>
 
-        <button
-          onClick={() => engineRef.current?.startGame()}
-          className="pointer-events-auto title-cta hud-skew whitespace-nowrap shrink-0 px-10 py-4 rounded-lg bg-gradient-to-r from-sky-400 via-cyan-300 to-rose-500 text-slate-950 font-black italic text-xl tracking-[0.14em] hover:scale-105 active:scale-95 transition flex items-center justify-center gap-3"
-        >
-          <span className="hud-unskew flex items-center gap-2.5 whitespace-nowrap">
-            <Play className="w-5 h-5 fill-slate-950 shrink-0" />
-            <span>DRIVE TOKYO</span>
-          </span>
-        </button>
+        <div className="pointer-events-auto flex flex-col items-end gap-2">
+          <button
+            onClick={() => engineRef.current?.startGame()}
+            className="title-cta hud-skew whitespace-nowrap shrink-0 px-10 py-4 rounded-lg bg-gradient-to-r from-sky-400 via-cyan-300 to-rose-500 text-slate-950 font-black italic text-xl tracking-[0.14em] hover:scale-105 active:scale-95 transition flex items-center justify-center gap-3"
+          >
+            <span className="hud-unskew flex items-center gap-2.5 whitespace-nowrap">
+              <Play className="w-5 h-5 fill-slate-950 shrink-0" />
+              <span>DRIVE TOKYO</span>
+            </span>
+          </button>
+          <a
+            href="https://portfolio-ravik.netlify.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[9px] sm:text-[10px] font-bold tracking-[0.16em] text-white/75 hover:text-white transition drop-shadow"
+          >
+            BUILT BY RAVIKISHAN SINGH ↗
+          </a>
+        </div>
       </div>
     </div>
   );

@@ -1,4 +1,6 @@
-# SHUTO // HORIZON — Tokyo Open World Racer
+# TOKYO // HORIZON — Japan Open World Racer
+
+Built by [Ravikishan Singh](https://portfolio-ravik.netlify.app/).
 
 This folder contains a local replica of the `game 2` project, merged with the car assets supplied for this game. It runs in the browser with React, Three.js, WebGPU and an automatic WebGL2 fallback.
 
