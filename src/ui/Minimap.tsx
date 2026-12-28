@@ -5,10 +5,10 @@ import type { GameEngine } from '../game/core/GameEngine';
 interface MinimapProps {
   engineRef: React.MutableRefObject<GameEngine | null>;
   district: string;
-  jpDistrict: string;
+  hiDistrict: string;
 }
 
-export const Minimap: React.FC<MinimapProps> = ({ engineRef, district, jpDistrict }) => {
+export const Minimap: React.FC<MinimapProps> = ({ engineRef, district, hiDistrict }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -184,7 +184,7 @@ export const Minimap: React.FC<MinimapProps> = ({ engineRef, district, jpDistric
         <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
         <div>
           <div className="text-[10px] font-bold tracking-[0.14em] text-white/95 leading-tight">{district}</div>
-          <div className="text-[9px] text-sky-300/80 leading-tight">{jpDistrict}</div>
+          <div className="text-[9px] text-sky-300/80 leading-tight">{hiDistrict}</div>
         </div>
       </div>
     </div>

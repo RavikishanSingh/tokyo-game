@@ -473,7 +473,7 @@ export function buildCity(
     return mat;
   };
 
-  const leafSakuraMat = makeWindFoliageMat(tex.leafSakuraCard, 0.65, 0.26);
+  const leafMarigoldMat = makeWindFoliageMat(tex.leafMarigoldCard, 0.65, 0.26);
   const leafGinkgoMat = makeWindFoliageMat(tex.leafGinkgoCard, 0.65, 0.24);
   const leafLushMat = makeWindFoliageMat(tex.leafLushCard, 0.68, 0.26);
   const leafFernMat = makeWindFoliageMat(tex.leafFernCard, 0.70, 0.18);
@@ -943,7 +943,7 @@ export function buildCity(
     { x: -34, z: -34, scale: 1.15, rotY: 2.4 },
   ];
   const treeBatches: Array<{ key: 'tree_sakura' | 'tree_ginkgo' | 'tree_banyan'; leafMat: THREE.Material; items: Array<{ x: number; z: number; scale: number; rotY: number }> }> = [
-    { key: 'tree_sakura', leafMat: leafSakuraMat, items: layout.trees.filter((t) => t.kind === 'sakura') },
+    { key: 'tree_sakura', leafMat: leafMarigoldMat, items: layout.trees.filter((t) => t.kind === 'marigold') },
     { key: 'tree_ginkgo', leafMat: leafGinkgoMat, items: layout.trees.filter((t) => t.kind === 'ginkgo') },
     { key: 'tree_banyan', leafMat: leafLushMat, items: extraBanyans },
   ];

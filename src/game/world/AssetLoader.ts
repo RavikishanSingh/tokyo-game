@@ -32,11 +32,11 @@ export interface LoadedTextures {
   concretePierNormal: THREE.Texture;
   vendingFront: THREE.Texture;
   smokePuff: THREE.Texture;
-  sakuraPetal: THREE.Texture;
+  marigoldPetal: THREE.Texture;
   lightFlare: THREE.Texture;
   licensePlate: THREE.Texture;
   // NEO-SHUTO cyberpunk & nature textures
-  leafSakuraCard: THREE.Texture;
+  leafMarigoldCard: THREE.Texture;
   leafGinkgoCard: THREE.Texture;
   leafLushCard: THREE.Texture;
   leafFernCard: THREE.Texture;
@@ -151,8 +151,8 @@ export async function loadAllGameAssets(
     roadBoulevard, roadExpressway, scrambleCrosswalk,
     sidewalkAlbedo, sidewalkNormal, sidewalkRough,
     concretePier, concretePierNormal, vendingFront,
-    smokePuff, sakuraPetal, lightFlare, licensePlate,
-    leafSakuraCard, leafGinkgoCard, leafLushCard, leafFernCard, vineCurtain,
+    smokePuff, marigoldPetal, lightFlare, licensePlate,
+    leafMarigoldCard, leafGinkgoCard, leafLushCard, leafFernCard, vineCurtain,
     mossRockAlbedo, mossRockNormal, mossRockRough,
     grassMossAlbedo, grassMossNormal, barkAlbedo, barkNormal, barkBamboo,
     riverBedAlbedo, waterfallFoam,
@@ -186,10 +186,10 @@ export async function loadAllGameAssets(
     loadTex('concrete_pier_normal.png', false),
     loadTex('vending_front.jpg', true, false, false),
     loadTex('smoke_puff.png', true, false),
-    loadTex('sakura_petal.png', true, false),
+    loadTex('marigold_petal.png', true, false),
     loadTex('light_flare.png', true, false),
     loadTex('license_plate_0.jpg', true, false),
-    loadTex('leaf_sakura_card.png', true, false, false),
+    loadTex('leaf_marigold_card.png', true, false, false),
     loadTex('leaf_ginkgo_card.png', true, false, false),
     loadTex('leaf_lush_card.png', true, false, false),
     loadTex('leaf_fern_card.png', true, false, false),
@@ -211,8 +211,8 @@ export async function loadAllGameAssets(
     loadTex('dragon_armor_albedo.jpg', true),
     loadTex('dragon_armor_normal.png', false),
     Promise.all([
-      loadTex('holo_jp_ad_0.png', true, false),
-      loadTex('holo_jp_ad_1.png', true, false),
+      loadTex('holo_deshi_ad_0.png', true, false),
+      loadTex('holo_deshi_ad_1.png', true, false),
     ]),
     loadTex('industrial_metal_albedo.jpg', true),
     loadTex('industrial_metal_normal.png', false),
@@ -289,8 +289,8 @@ export async function loadAllGameAssets(
       roadBoulevard, roadExpressway, scrambleCrosswalk,
       sidewalkAlbedo, sidewalkNormal, sidewalkRough,
       concretePier, concretePierNormal, vendingFront,
-      smokePuff, sakuraPetal, lightFlare, licensePlate,
-      leafSakuraCard, leafGinkgoCard, leafLushCard, leafFernCard, vineCurtain,
+      smokePuff, marigoldPetal, lightFlare, licensePlate,
+      leafMarigoldCard, leafGinkgoCard, leafLushCard, leafFernCard, vineCurtain,
       mossRockAlbedo, mossRockNormal, mossRockRough,
       grassMossAlbedo, grassMossNormal, barkAlbedo, barkNormal, barkBamboo,
       riverBedAlbedo, waterfallFoam,

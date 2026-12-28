@@ -54,7 +54,7 @@ export interface CarSpec {
 export const CAR_SPECS: Record<CarId, CarSpec> = {
   kitsune_gtr: {
     id: 'kitsune_gtr',
-    name: 'KITSUNE GT-R',
+    name: 'DESI NIGHT GT-R',
     subtitle: 'TWIN-TURBO AWD COUPE · 620 PS',
     modelFile: '/game/models/car_kitsune_gtr.glb',
     defaultColor: '#1b6ef3',
@@ -81,7 +81,7 @@ export const CAR_SPECS: Record<CarId, CarSpec> = {
   },
   akatsuki_rx: {
     id: 'akatsuki_rx',
-    name: 'AKATSUKI RX-7',
+    name: 'CRIMSON RX-7',
     subtitle: 'APEX ROTARY RWD · 460 PS',
     modelFile: '/game/models/car_akatsuki_rx.glb',
     defaultColor: '#cf1726',
@@ -108,7 +108,7 @@ export const CAR_SPECS: Record<CarId, CarSpec> = {
   },
   hayabusa_v10: {
     id: 'hayabusa_v10',
-    name: 'HAYABUSA V10',
+    name: 'FALCON V10',
     subtitle: 'MID-ENGINE HYPERCAR · 780 PS',
     modelFile: '/game/models/car_hayabusa_v10.glb',
     defaultColor: '#e8edf5',
@@ -135,8 +135,8 @@ export const CAR_SPECS: Record<CarId, CarSpec> = {
   },
   nismo_gtr: {
     id: 'nismo_gtr',
-    name: 'NISMO SKYLINE GT-R',
-    subtitle: 'NISMO TWIN-TURBO AWD · 600 PS',
+    name: 'NISSAN SKYLINE GT-R',
+    subtitle: 'TRACK-SPEC TWIN-TURBO AWD · 600 PS',
     modelFile: '/assets/models/nissan-gtr.glb',
     modelYawOffset: Math.PI,
     defaultColor: '#c72a31',
@@ -306,16 +306,16 @@ export const PAINT_SWATCHES = [
   { name: 'Rising Crimson', hex: '#cf1726' },
   { name: 'Pearl White', hex: '#e8edf5' },
   { name: 'Midnight Purple', hex: '#43196e' },
-  { name: 'Sakura Rose', hex: '#df5589' },
+  { name: 'Gulabi Pink', hex: '#df5589' },
   { name: 'Sunburst Gold', hex: '#e6a018' },
   { name: 'Stealth Graphite', hex: '#232833' },
-  { name: 'Shuto Cyan', hex: '#0b93b8' },
+  { name: 'Tokyo Cyan', hex: '#0b93b8' },
 ];
 
 export interface WeatherPresetConfig {
   id: WeatherPresetId;
   label: string;
-  jpLabel: string;
+  hiLabel: string;
   sunElevation: number; // degrees
   sunAzimuth: number; // degrees
   wetness: number; // 0..1 target road wetness
@@ -351,7 +351,7 @@ export const WEATHER_PRESETS: Record<WeatherPresetId, WeatherPresetConfig> = {
   clear_day: {
     id: 'clear_day',
     label: 'Clear Skies',
-    jpLabel: '快晴',
+    hiLabel: 'साफ़ आसमान',
     sunElevation: 46,
     sunAzimuth: 138,
     wetness: 0.0,
@@ -374,7 +374,7 @@ export const WEATHER_PRESETS: Record<WeatherPresetId, WeatherPresetConfig> = {
   golden_hour: {
     id: 'golden_hour',
     label: 'Golden Hour',
-    jpLabel: '夕暮れ',
+    hiLabel: 'सुनहरा समय',
     sunElevation: 11,
     sunAzimuth: 252,
     wetness: 0.22,
@@ -397,7 +397,7 @@ export const WEATHER_PRESETS: Record<WeatherPresetId, WeatherPresetConfig> = {
   mist: {
     id: 'mist',
     label: 'Neon Mist',
-    jpLabel: '朝霧',
+    hiLabel: 'नीली धुंध',
     sunElevation: 6,
     sunAzimuth: 115,
     wetness: 0.46,
@@ -420,7 +420,7 @@ export const WEATHER_PRESETS: Record<WeatherPresetId, WeatherPresetConfig> = {
   fog: {
     id: 'fog',
     label: 'Dense Fog',
-    jpLabel: '濃霧',
+    hiLabel: 'घना कोहरा',
     sunElevation: -4,
     sunAzimuth: 215,
     wetness: 0.55,
@@ -443,7 +443,7 @@ export const WEATHER_PRESETS: Record<WeatherPresetId, WeatherPresetConfig> = {
   drizzle: {
     id: 'drizzle',
     label: 'Drizzle',
-    jpLabel: '霧雨',
+    hiLabel: 'हल्की फुहार',
     sunElevation: -12,
     sunAzimuth: 230,
     wetness: 0.68,
@@ -466,7 +466,7 @@ export const WEATHER_PRESETS: Record<WeatherPresetId, WeatherPresetConfig> = {
   light_rain: {
     id: 'light_rain',
     label: 'Light Rain',
-    jpLabel: '小雨',
+    hiLabel: 'हल्की बारिश',
     sunElevation: -14,
     sunAzimuth: 225,
     wetness: 0.88,
@@ -489,7 +489,7 @@ export const WEATHER_PRESETS: Record<WeatherPresetId, WeatherPresetConfig> = {
   heavy_rain: {
     id: 'heavy_rain',
     label: 'Heavy Rain',
-    jpLabel: '豪雨',
+    hiLabel: 'तेज़ बारिश',
     sunElevation: -10,
     sunAzimuth: 215,
     wetness: 1.0,
@@ -512,7 +512,7 @@ export const WEATHER_PRESETS: Record<WeatherPresetId, WeatherPresetConfig> = {
   thunderstorm: {
     id: 'thunderstorm',
     label: 'Thunderstorm',
-    jpLabel: '雷雨',
+    hiLabel: 'आंधी-तूफ़ान',
     sunElevation: -8,
     sunAzimuth: 210,
     wetness: 1.0,
@@ -542,7 +542,7 @@ export interface Vec2 {
 export interface RaceEventSpec {
   id: RaceEventId;
   name: string;
-  jpName: string;
+  hiName: string;
   type: 'circuit' | 'sprint' | 'drift';
   laps: number;
   targetDriftScore?: number;
@@ -597,7 +597,7 @@ export interface HudSnapshot {
   graphicsPreset: GraphicsPreset;
   muted: boolean;
   district: string;
-  jpDistrict: string;
+  hiDistrict: string;
   headingDeg: number;
   playerX: number;
   playerZ: number;
@@ -626,6 +626,6 @@ export interface HudSnapshot {
     targetDriftScore?: number;
     nextCheckpointDist: number;
   } | null;
-  nearbyEvent: { id: RaceEventId; name: string; jpName: string; type: string; dist: number } | null;
+  nearbyEvent: { id: RaceEventId; name: string; hiName: string; type: string; dist: number } | null;
   lastRaceResult: RaceResult | null;
 }

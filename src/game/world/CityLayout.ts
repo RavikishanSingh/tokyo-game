@@ -248,20 +248,20 @@ export function getSurfaceInfo(x: number, z: number, prevY = 0): SurfaceInfo {
   return { height: 0.14, slopeX: 0, slopeZ: 0, surfaceType: 'park', gripMult: 0.78 };
 }
 
-export function getDistrictName(x: number, z: number, y = 0): { en: string; jp: string } {
-  if (y > 4.5) return { en: 'SHUTO EXPRESSWAY C1', jp: '首都高速都心環状線' };
-  if (isInTunnel(x, y, z)) return { en: 'BAYSHORE ACOUSTIC TUNNEL', jp: '湾岸トンネル' };
-  if (x > 20 && x < 260 && z < 16 && z > -260) return { en: 'SAKURA SHRINE PARK', jp: '桜神社公園' };
-  if (Math.hypot(x, z) < 110) return { en: 'SHIBUYA SCRAMBLE', jp: '渋谷スクランブル' };
-  if (x < -470 && z > 520) return { en: 'KAWASAKI DOCKLANDS', jp: '川崎臨海部' };
-  if (z > 520) return { en: 'TOKYO BAY OUTER RING', jp: '東京湾外環' };
-  if (x < -110 && z > 240) return { en: 'KAIYO INDUSTRIAL DOCK', jp: '海洋工業埠頭' };
-  if (z > 300) return { en: 'TOKYO BAYFRONT', jp: 'お台場湾岸通り' };
-  if (x < -100 && z < -60) return { en: 'SHINJUKU TOWERS', jp: '新宿高層ビル街' };
-  if (x < -250 || (x > 250 && z > 60)) return { en: 'RESIDENTIAL DANCHI', jp: '都市団地街' };
-  if (x > 100 && z >= 16) return { en: 'AKIHABARA ELECTRIC', jp: '秋葉原電気街' };
-  if (Math.abs(x) > 470 || z < -500) return { en: 'TOKYO SUBURBS', jp: '東京郊外' };
-  return { en: 'GINZA BOULEVARD', jp: '銀座中央通り' };
+export function getDistrictName(x: number, z: number, y = 0): { en: string; hi: string } {
+  if (y > 4.5) return { en: 'TOKYO RING EXPRESSWAY C1', hi: 'टोक्यो रिंग एक्सप्रेसवे' };
+  if (isInTunnel(x, y, z)) return { en: 'TOKYO BAY TUNNEL', hi: 'टोक्यो बे टनल' };
+  if (x > 20 && x < 260 && z < 16 && z > -260) return { en: 'MARIGOLD GARDENS', hi: 'गेंदा उद्यान' };
+  if (Math.hypot(x, z) < 110) return { en: 'SHIBUYA CROSSING', hi: 'शिबुया क्रॉसिंग' };
+  if (x < -470 && z > 520) return { en: 'KAWASAKI DOCKLANDS', hi: 'कावासाकी डॉक' };
+  if (z > 520) return { en: 'TOKYO BAY OUTER RING', hi: 'टोक्यो बे आउटर रिंग' };
+  if (x < -110 && z > 240) return { en: 'TOKYO INDUSTRIAL DOCK', hi: 'टोक्यो पोर्ट इंडस्ट्रियल ज़ोन' };
+  if (z > 300) return { en: 'TOKYO BAYFRONT', hi: 'टोक्यो बेफ्रंट' };
+  if (x < -100 && z < -60) return { en: 'SHINJUKU TOWERS', hi: 'शिंजुकु टावर्स' };
+  if (x < -250 || (x > 250 && z > 60)) return { en: 'TOKYO RESIDENTIAL DISTRICT', hi: 'टोक्यो रेसिडेंशियल डिस्ट्रिक्ट' };
+  if (x > 100 && z >= 16) return { en: 'AKIHABARA ELECTRONICS', hi: 'अकीहाबारा इलेक्ट्रॉनिक्स' };
+  if (Math.abs(x) > 470 || z < -500) return { en: 'TOKYO SUBURBS', hi: 'टोक्यो उपनगर' };
+  return { en: 'GINZA BOULEVARD', hi: 'गिन्ज़ा बुलेवार्ड' };
 }
 
 // Deterministic seeded RNG so layout, buildings, props, and colliders always match 100%
@@ -276,7 +276,7 @@ function makeRng(seed: number) {
 export interface CityLayoutData {
   buildings: BuildingSlot[];
   colliders: AABBCollider[];
-  trees: Array<{ x: number; z: number; kind: 'sakura' | 'ginkgo'; scale: number; rotY: number }>;
+  trees: Array<{ x: number; z: number; kind: 'marigold' | 'ginkgo'; scale: number; rotY: number }>;
   toriiGates: Array<{ x: number; z: number; rotY: number; scale: number }>;
   tokyoTowerPos: Vec2;
   speedTraps: SpeedTrapSpec[];
@@ -355,7 +355,7 @@ export function getCityLayout(): CityLayoutData {
           const tz = bz0 + 12 + rng() * (bz1 - bz0 - 20);
           if (Math.hypot(tx - tokyoTowerPos.x, tz - tokyoTowerPos.z) < 34) continue;
           if (blockedByInfra(tx, tz, 4, 4)) continue;
-          trees.push({ x: tx, z: tz, kind: 'sakura', scale: 0.95 + rng() * 0.65, rotY: rng() * Math.PI * 2 });
+          trees.push({ x: tx, z: tz, kind: 'marigold', scale: 0.95 + rng() * 0.65, rotY: rng() * Math.PI * 2 });
         }
         continue;
       }
@@ -395,7 +395,7 @@ export function getCityLayout(): CityLayoutData {
           if (blockedByInfra(cx, cz, 15, 15)) continue;
           // Skip some southern lots to keep sweeping ocean bayfront sightline open
           if (z0 === 240 && iz === 2 && rng() < 0.45) {
-            trees.push({ x: cx, z: cz, kind: rng() < 0.55 ? 'sakura' : 'ginkgo', scale: 1.0 + rng() * 0.4, rotY: rng() * 6.28 });
+            trees.push({ x: cx, z: cz, kind: rng() < 0.55 ? 'marigold' : 'ginkgo', scale: 1.0 + rng() * 0.4, rotY: rng() * 6.28 });
             continue;
           }
 
@@ -489,11 +489,11 @@ export function getCityLayout(): CityLayoutData {
       // Bayfront Sakura Promenade along Z=420 south edge (generous canopy clearance outside tunnel portals!)
       if (rc === 420) {
         if (!isNearTunnelStructure(pos, 441, 13.0)) {
-          trees.push({ x: pos, z: 441, kind: 'sakura', scale: 1.05 + rng() * 0.35, rotY: rng() * 6.28 });
+          trees.push({ x: pos, z: 441, kind: 'marigold', scale: 1.05 + rng() * 0.35, rotY: rng() * 6.28 });
         }
       } else {
         const isPark = pos < -40 && rc >= 0;
-        const kind = isPark ? 'sakura' : 'ginkgo';
+        const kind = isPark ? 'marigold' : 'ginkgo';
         if (!isNearTunnelStructure(rc + 18.2, pos, 11.5)) {
           trees.push({ x: rc + 18.2, z: pos, kind, scale: 0.88 + rng() * 0.28, rotY: rng() * 6.28 });
         }
@@ -534,19 +534,19 @@ export function getCityLayout(): CityLayoutData {
   const speedTraps: SpeedTrapSpec[] = [
     { id: 'trap_shibuya', name: 'SHIBUYA STRAIGHT', x: 0, z: -88, rotY: 0, radius: 14, recordKmh: 215 },
     { id: 'trap_bayfront', name: 'BAYSHORE RUN', x: 0, z: 420, rotY: Math.PI * 0.5, radius: 14, recordKmh: 240 },
-    { id: 'trap_expressway', name: 'SHUTO C1 FLYOVER', x: 330, z: -80, rotY: 0, radius: 12, recordKmh: 275 },
+    { id: 'trap_expressway', name: 'TOKYO C1 FLYOVER', x: 330, z: -80, rotY: 0, radius: 12, recordKmh: 275 },
   ];
 
   // 3 Forza-style Open-World Racing Events
   const events: RaceEventSpec[] = [
     {
       id: 'shibuya_circuit',
-      name: 'SHIBUYA MIDNIGHT CIRCUIT',
-      jpName: '渋谷深夜グランプリ',
+      name: 'SHIBUYA DESI MIDNIGHT CIRCUIT',
+      hiName: 'शिबुया देसी नाइट रेस',
       type: 'circuit',
       laps: 2,
       accent: '#38bdf8',
-      description: '2-Lap high-speed neon street circuit through Shibuya Scramble, Shinjuku Towers & Sakura Ave.',
+      description: 'A neon Tokyo night circuit with a desi street-racing edge through Shibuya and Shinjuku.',
       waypoints: [
         { x: 0, z: 60 }, { x: 0, z: -120 }, { x: 0, z: -240 },
         { x: -160, z: -240 }, { x: -240, z: -240 }, { x: -240, z: 0 },
@@ -556,12 +556,12 @@ export function getCityLayout(): CityLayoutData {
     },
     {
       id: 'bayshore_sprint',
-      name: 'SHUTO BAYSHORE SPRINT',
-      jpName: '湾岸スプリント',
+      name: 'TOKYO BAY CHAI SPRINT',
+      hiName: 'टोक्यो बे की तेज़ रेस',
       type: 'sprint',
       laps: 1,
       accent: '#f43f5e',
-      description: 'Point-to-point flat-out blast from Shibuya Core down Tokyo Bayfront to Sakura Gate.',
+      description: 'A flat-out run from Shibuya to Tokyo Bay, past bright chai stalls and tricolour lights.',
       waypoints: [
         { x: -140, z: 0 }, { x: -240, z: 0 }, { x: -240, z: 220 },
         { x: -240, z: 420 }, { x: -40, z: 420 }, { x: 200, z: 420 },
@@ -571,13 +571,13 @@ export function getCityLayout(): CityLayoutData {
     },
     {
       id: 'sakura_drift',
-      name: 'SAKURA TORII DRIFT',
-      jpName: '桜鳥居ドリフト',
+      name: 'TOKYO GARDEN DESI DRIFT',
+      hiName: 'टोक्यो देसी ड्रिफ्ट',
       type: 'drift',
       laps: 1,
       targetDriftScore: 6500,
       accent: '#f472b6',
-      description: 'Chain sideways drifts beneath the glowing vermilion Torii gates to beat 6,500 points!',
+      description: 'Link sideways drifts through neon gardens and Indian tricolour lights to beat 6,500 points!',
       waypoints: [
         { x: 240, z: 80 }, { x: 240, z: -110 }, { x: 240, z: -240 },
         { x: 100, z: -240 }, { x: 0, z: -240 }, { x: 0, z: -100 },
@@ -587,7 +587,7 @@ export function getCityLayout(): CityLayoutData {
     {
       id: 'tokyo_outer_loop',
       name: 'TOKYO OUTER RING RUN',
-      jpName: '東京外環高速周回',
+      hiName: 'टोक्यो आउटर रिंग रेस',
       type: 'circuit',
       laps: 1,
       accent: '#f59e0b',

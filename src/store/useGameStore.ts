@@ -31,7 +31,7 @@ const INITIAL_HUD: HudSnapshot = {
   graphicsPreset: 'high',
   muted: false,
   district: 'SHIBUYA SCRAMBLE',
-  jpDistrict: '渋谷スクランブル',
+  hiDistrict: 'शिबुया क्रॉसिंग',
   headingDeg: 0,
   playerX: 0,
   playerZ: 42,

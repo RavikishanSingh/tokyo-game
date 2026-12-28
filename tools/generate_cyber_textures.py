@@ -1,7 +1,7 @@
 """
-NEO-SHUTO // VERDANT — Procedural AAA Cyberpunk & Nature PBR Texture Generator
+TOKYO // HORIZON — Procedural Cyberpunk & Indian-Inspired PBR Texture Generator
 Generates crisp alpha-tested foliage cards, hanging overgrown vines, moss basalt cliffs,
-anodized cyber armor panels, dragon scales, waterfall foam, riverbeds, and holographic kanji ads.
+anodized cyber armor panels, dragon scales, waterfall foam, riverbeds, and desi holographic ads.
 Output: public/game/textures/
 """
 
@@ -93,11 +93,11 @@ def draw_leaf_shape(draw: ImageDraw.ImageDraw, cx, cy, length, width, angle, fil
     draw.polygon(pts, fill=fill, outline=outline)
 
 
-def build_sakura_card():
+def build_marigold_card():
     S = 512
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    # Branching fine dark cherry twigs
+    # Branching flowering tree frame with dense Indian marigold blooms
     twigs = [
         [(256, 490), (248, 360), (190, 240), (115, 130)],
         [(248, 360), (315, 250), (390, 145)],
@@ -109,10 +109,10 @@ def build_sakura_card():
         for i in range(len(tw) - 1):
             w = max(2, 8 - i * 2)
             d.line([tw[i], tw[i + 1]], fill=(68, 44, 46, 255), width=w)
-    # Lush overlapping 5-petal sakura blossoms
+    # Lush overlapping marigold flower heads in saffron and gold
     palette = [
-        (255, 186, 212, 255), (255, 214, 228, 255), (248, 158, 194, 255),
-        (255, 232, 240, 255), (242, 138, 178, 255),
+        (255, 139, 20, 255), (255, 171, 28, 255), (242, 111, 12, 255),
+        (255, 198, 48, 255), (232, 151, 15, 255),
     ]
     for _ in range(135):
         ang = py_rng.uniform(0, 2 * math.pi)
@@ -124,14 +124,14 @@ def build_sakura_card():
         col = py_rng.choice(palette)
         sz = py_rng.uniform(13, 28)
         base_a = py_rng.uniform(0, 6.28)
-        for p in range(5):
-            pa = base_a + p * (2 * math.pi / 5)
-            px = cx + math.cos(pa) * sz * 0.58
-            py = cy + math.sin(pa) * sz * 0.58
-            draw_leaf_shape(d, px, py, sz * 0.92, sz * 0.68, pa, col)
-        # Warm rosy stamen center
-        d.ellipse([cx - 3.5, cy - 3.5, cx + 3.5, cy + 3.5], fill=(215, 65, 108, 255))
-    save_png(img, "leaf_sakura_card.png")
+        for p in range(9):
+            pa = base_a + p * (2 * math.pi / 9)
+            px = cx + math.cos(pa) * sz * 0.48
+            py = cy + math.sin(pa) * sz * 0.48
+            draw_leaf_shape(d, px, py, sz * 0.72, sz * 0.46, pa, col)
+        # Bright marigold center
+        d.ellipse([cx - 3.5, cy - 3.5, cx + 3.5, cy + 3.5], fill=(255, 220, 65, 255))
+    save_png(img, "leaf_marigold_card.png")
 
 
 def build_ginkgo_card():
@@ -392,12 +392,12 @@ def build_cyber_materials():
     save_jpg(alb_d, "dragon_armor_albedo.jpg", 92)
     save_png(height_to_normal(h_d, strength=5.2), "dragon_armor_normal.png")
 
-    # Holographic floating kanji billboards
+    # Holographic floating desi billboards
     holo_specs = [
-        ("電脳生態系", "NEO-SHUTO // 2088", (0, 245, 224), (255, 58, 164)),
-        ("龍空高速 C1", "SKYWAY DRIFT ZONE", (255, 198, 62), (42, 212, 255)),
+        ("NAMASTE TOKYO", "DESI NIGHT DRIVE", (0, 245, 224), (255, 58, 164)),
+        ("BHARAT SKYWAY", "TOKYO DRIFT ZONE", (255, 198, 62), (42, 212, 255)),
     ]
-    for idx, (jp, en, c1, c2) in enumerate(holo_specs):
+    for idx, (local, en, c1, c2) in enumerate(holo_specs):
         W, H = 512, 256
         img = Image.new("RGBA", (W, H), (8, 16, 28, 148))
         d = ImageDraw.Draw(img)
@@ -406,16 +406,16 @@ def build_cyber_materials():
             d.line([(0, y), (W, y)], fill=(*c1, 36), width=1)
         d.rectangle([8, 8, W - 9, H - 9], outline=(*c1, 235), width=5)
         d.rectangle([18, 18, W - 19, H - 19], outline=(*c2, 185), width=2)
-        f_jp = load_font(82)
+        f_local = load_font(82, latin_only=True)
         f_en = load_font(28, latin_only=True)
-        d.text((34, 42), jp, font=f_jp, fill=(255, 255, 255, 255), stroke_width=3, stroke_fill=(*c1, 255))
+        d.text((34, 42), local, font=f_local, fill=(255, 255, 255, 255), stroke_width=3, stroke_fill=(*c1, 255))
         d.text((40, 174), en, font=f_en, fill=(*c2, 255))
-        save_png(img, f"holo_jp_ad_{idx}.png")
+        save_png(img, f"holo_deshi_ad_{idx}.png")
 
 
 def main():
-    print(f"Generating NEO-SHUTO cyberpunk & nature textures into {OUT_DIR}")
-    build_sakura_card()
+    print(f"Generating Tokyo cyberpunk & Indian-inspired textures into {OUT_DIR}")
+    build_marigold_card()
     build_ginkgo_card()
     build_lush_card()
     build_fern_card()

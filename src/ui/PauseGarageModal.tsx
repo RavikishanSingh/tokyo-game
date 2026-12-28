@@ -158,7 +158,7 @@ export const PauseGarageModal: React.FC<PauseGarageModalProps> = ({ engineRef })
                   >
                     <div>
                       <div className="text-xs font-black tracking-wide" style={{ color: ev.accent }}>
-                        {ev.name} <span className="text-white/50 font-normal ml-1">{ev.jpName}</span>
+                        {ev.name} <span className="text-white/50 font-normal ml-1">{ev.hiName}</span>
                       </div>
                       <div className="text-[10px] text-white/60">{ev.description}</div>
                     </div>
@@ -178,9 +178,9 @@ export const PauseGarageModal: React.FC<PauseGarageModalProps> = ({ engineRef })
                 {([
                   ['shibuya', 'Shibuya'],
                   ['shinjuku', 'Shinjuku'],
-                  ['sakura', 'Sakura Park'],
+                  ['sakura', 'Marigold Gardens'],
                   ['bayfront', 'Bayfront'],
-                  ['expressway', 'Expressway C1'],
+                  ['expressway', 'Tokyo Expressway C1'],
                   ['industrial', 'Industrial Dock'],
                   ['tunnel', 'Bay Tunnel'],
                 ] as const).map(([key, label]) => (
@@ -225,7 +225,10 @@ export const PauseGarageModal: React.FC<PauseGarageModalProps> = ({ engineRef })
                         hud.weatherId === wid ? 'bg-white text-slate-950 border-white' : 'bg-white/5 border-white/10 hover:bg-white/15'
                       }`}
                     >
-                      {WEATHER_PRESETS[wid].label}
+                      <span className="flex flex-col leading-tight">
+                        <span>{WEATHER_PRESETS[wid].label}</span>
+                        <span className="text-[8px] opacity-60">{WEATHER_PRESETS[wid].hiLabel}</span>
+                      </span>
                     </button>
                   ))}
                 </div>

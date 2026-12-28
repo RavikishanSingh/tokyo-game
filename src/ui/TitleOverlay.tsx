@@ -28,15 +28,20 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({ engineRef }) => {
       <div className="flex items-start justify-between">
         <div>
           <div className="flex items-center gap-2 text-[11px] font-bold tracking-[0.34em] text-emerald-300/90 mb-1">
-            <span>新首都高</span>
+            <span className="flex h-3.5 w-5 flex-col overflow-hidden rounded-sm border border-white/30" aria-label="Indian tricolour">
+              <span className="flex-1 bg-[#ff9933]" />
+              <span className="flex-1 bg-white" />
+              <span className="flex-1 bg-[#138808]" />
+            </span>
+            <span>भारत × TOKYO</span>
             <span className="text-white/40">//</span>
-            <span>{hud.backend} · VERDANT CYBERPUNK TOKYO</span>
+            <span>{hud.backend} · DESI NIGHT DRIVE</span>
           </div>
           <h1 className="text-4xl sm:text-6xl font-black italic tracking-tighter leading-none text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]">
-            TOKYO <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-sky-300 to-rose-400">HORIZON</span>
+            TOKYO <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#ff9933] via-white to-[#138808]">HORIZON</span>
           </h1>
           <p className="text-[11px] sm:text-xs tracking-[0.2em] text-white/80 mt-1.5 font-medium drop-shadow">
-            NEO-TOKYO · DRAGONS · WATERFALLS · DRIFT · FREE ROAM
+            INDIAN STREET CULTURE · TOKYO LIGHTS · DRIFT · FREE ROAM
           </p>
         </div>
 
@@ -92,7 +97,10 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({ engineRef }) => {
                   }`}
                 >
                   {WEATHER_ICONS[wid]}
-                  <span>{w.label}</span>
+                  <span className="flex items-center gap-1.5">
+                    {w.label}
+                    <span className="hidden xl:inline text-[9px] opacity-60">{w.hiLabel}</span>
+                  </span>
                 </button>
               );
             })}
@@ -102,7 +110,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({ engineRef }) => {
         <div className="pointer-events-auto flex flex-col items-end gap-2">
           <button
             onClick={() => engineRef.current?.startGame()}
-            className="title-cta hud-skew whitespace-nowrap shrink-0 px-10 py-4 rounded-lg bg-gradient-to-r from-sky-400 via-cyan-300 to-rose-500 text-slate-950 font-black italic text-xl tracking-[0.14em] hover:scale-105 active:scale-95 transition flex items-center justify-center gap-3"
+            className="title-cta hud-skew whitespace-nowrap shrink-0 px-10 py-4 rounded-lg bg-gradient-to-r from-[#ff9933] via-white to-[#138808] text-slate-950 font-black italic text-xl tracking-[0.14em] hover:scale-105 active:scale-95 transition flex items-center justify-center gap-3"
           >
             <span className="hud-unskew flex items-center gap-2.5 whitespace-nowrap">
               <Play className="w-5 h-5 fill-slate-950 shrink-0" />

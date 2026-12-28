@@ -22,7 +22,7 @@ interface SkidMark {
  * High-performance GPU particle FX system:
  *  - 2,400 velocity-tilted rain streaks anchored around camera
  *  - 90 expanding ground raindrop splash rings
- *  - 160 floating sakura petals in Sakura Shrine Park
+ *  - 160 floating marigold petals around Tokyo's desi night market
  *  - Tire smoke plumes + wet asphalt rooster-tail spray (InstancedMesh)
  *  - Orange wall-scrape sparks (InstancedMesh)
  *  - Persistent dark rubber skidmark quad pool
@@ -148,7 +148,7 @@ export class WeatherFX {
     }
     this.group.add(this.sparkMesh);
 
-    // 5. Floating Sakura Petals (Shrine Park + Bayfront!)
+    // 5. Floating Marigold Petals (park + bayfront)
     const petGeo = new THREE.PlaneGeometry(0.28, 0.24);
     const petMat = new THREE.MeshBasicMaterial({
       map: petalTex,
@@ -380,7 +380,7 @@ export class WeatherFX {
     }
     this.sparkMesh.instanceMatrix.needsUpdate = true;
 
-    // 5. Floating wind-driven Sakura Petals near Sakura Shrine Park
+    // 5. Floating wind-driven Marigold Petals over the park
     const petalWind = Math.max(0.6, windSpeed * 0.28);
     for (let i = 0; i < this.maxPetals; i++) {
       const pt = this.petals[i];

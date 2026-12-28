@@ -133,7 +133,7 @@ export const HUD: React.FC<HUDProps> = ({ engineRef }) => {
               <Flag className="w-4 h-4 text-sky-300" />
               <div className="text-left">
                 <div className="text-[10px] font-black tracking-widest text-white">{hud.nearbyEvent.name}</div>
-                <div className="text-[9px] text-sky-300">PRESS ENTER OR CLICK TO RACE · {hud.nearbyEvent.jpName}</div>
+                <div className="text-[9px] text-sky-300">PRESS ENTER OR CLICK TO RACE · {hud.nearbyEvent.hiName}</div>
               </div>
             </button>
           )}
@@ -216,7 +216,7 @@ export const HUD: React.FC<HUDProps> = ({ engineRef }) => {
 
       {/* Bottom Row */}
       <div className="flex items-end justify-between gap-4">
-        <Minimap engineRef={engineRef} district={hud.district} jpDistrict={hud.jpDistrict} />
+        <Minimap engineRef={engineRef} district={hud.district} hiDistrict={hud.hiDistrict} />
 
         {/* Subtle Center Quick-Hint Pill */}
         <div className="hidden md:flex items-center gap-3 hud-glass px-3.5 py-1.5 rounded-full text-[10px] font-semibold tracking-wider text-white/70">

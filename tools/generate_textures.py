@@ -1,6 +1,6 @@
 """
-Procedural high-detail PBR texture and Japanese signage generator for SHUTO // HORIZON.
-Generates 100% original textures from scratch using numpy + Pillow + Windows Yu Gothic fonts.
+Procedural high-detail PBR texture and Indian-inspired Tokyo signage generator.
+Generates 100% original textures from scratch using numpy + Pillow + Windows fonts.
 Output: public/game/textures/
 """
 
@@ -384,21 +384,21 @@ def build_facade_set(name: str, style: str):
 
 
 # ---------------------------------------------------------------------------
-# 4. Japanese Vertical Neon Signs & Giant Shibuya Media Screens
+# 4. Desi Vertical Neon Signs & Giant Tokyo Media Screens
 # ---------------------------------------------------------------------------
 def build_neon_signs():
-    print("  -> Japanese vertical neon signs & giant LED screens")
+    print("  -> Indian-inspired vertical neon signs & giant LED screens")
     vert_specs = [
-        ("麺屋 渋谷", "RAMEN 24H", (195, 18, 28), (255, 240, 210), (255, 85, 65)),
-        ("カラオケ響", "KARAOKE", (18, 28, 128), (255, 255, 255), (0, 238, 255)),
-        ("ゲーム天国", "ARCADE", (118, 12, 138), (255, 230, 68), (255, 68, 210)),
-        ("居酒屋 鳥吉", "IZAKAYA", (24, 16, 12), (255, 198, 72), (255, 92, 28)),
-        ("ドラッグ光", "PHARMACY", (12, 118, 86), (255, 255, 255), (90, 255, 190)),
-        ("家電カメラ", "TECH MALL", (10, 56, 148), (255, 255, 90), (88, 200, 255)),
-        ("パチンコ星", "SLOTS", (168, 18, 92), (255, 240, 120), (255, 110, 200)),
-        ("珈琲 銀座", "CAFE BAR", (26, 20, 28), (255, 224, 168), (255, 150, 72)),
+        ("CHAI", "CHAI 24H", (195, 18, 28), (255, 240, 210), (255, 85, 65)),
+        ("MASALA", "BOLLYWOOD", (18, 28, 128), (255, 255, 255), (0, 238, 255)),
+        ("DESI", "DESI ARCADE", (118, 12, 138), (255, 230, 68), (255, 68, 210)),
+        ("BAZAAR", "MASALA BITES", (24, 16, 12), (255, 198, 72), (255, 92, 28)),
+        ("RANG", "COLOUR HOUSE", (12, 118, 86), (255, 255, 255), (90, 255, 190)),
+        ("BHARAT", "BHARAT TECH", (10, 56, 148), (255, 255, 90), (88, 200, 255)),
+        ("MELA", "BOLLYWOOD", (168, 18, 92), (255, 240, 120), (255, 110, 200)),
+        ("GULAB", "CHAI HOUSE", (26, 20, 28), (255, 224, 168), (255, 150, 72)),
     ]
-    for idx, (jp, en, bg, fg, border) in enumerate(vert_specs):
+    for idx, (local, en, bg, fg, border) in enumerate(vert_specs):
         W, H = 256, 1024
         img = Image.new("RGB", (W, H), bg)
         d = ImageDraw.Draw(img)
@@ -412,17 +412,17 @@ def build_neon_signs():
         img = Image.fromarray(arr.clip(0, 255).astype(np.uint8))
         d = ImageDraw.Draw(img)
 
-        f_jp = load_font(122, bold=True)
-        chars = list(jp.replace(" ", ""))
+        f_local = load_font(122, bold=True, latin_only=True)
+        chars = list(local.replace(" ", ""))
         total_h = len(chars) * 142
         y_start = max(48, (H - 120 - total_h) // 2)
         for ci, ch in enumerate(chars):
             cy = y_start + ci * 142
-            bbox = d.textbbox((0, 0), ch, font=f_jp)
+            bbox = d.textbbox((0, 0), ch, font=f_local)
             tw = bbox[2] - bbox[0]
             tx = (W - tw) // 2
             # Outer neon halo stroke
-            d.text((tx, cy), ch, font=f_jp, fill=fg, stroke_width=4, stroke_fill=border)
+            d.text((tx, cy), ch, font=f_local, fill=fg, stroke_width=4, stroke_fill=border)
         f_en = load_font(34, bold=True, latin_only=True)
         eb = d.textbbox((0, 0), en, font=f_en)
         d.rectangle([20, H - 102, W - 20, H - 36], fill=border)
@@ -431,12 +431,12 @@ def build_neon_signs():
 
     # Giant curved LED screens (1024x512)
     screen_specs = [
-        ("SHIBUYA SKY", "渋谷ナイトドライブ 2026", "LIVE NOW", (14, 10, 48), (255, 58, 152), (56, 224, 255)),
-        ("KITSUNE GT", "新世代ツインターボ 解禁", "EXPERIENCE SPEED", (8, 22, 54), (42, 168, 255), (255, 212, 68)),
-        ("AKATSUKI", "赤月ロータリー 特別仕様", "TOKYO EDITION", (46, 6, 12), (255, 42, 58), (255, 240, 215)),
-        ("NEON BEAT", "新宿サウンドフェス", "MIDNIGHT FM 88.4", (18, 6, 42), (186, 68, 255), (68, 255, 198)),
+        ("NAMASTE TOKYO", "DESI NIGHT DRIVE 2026", "LIVE NOW", (14, 10, 48), (255, 58, 152), (56, 224, 255)),
+        ("BHARAT GT", "NEON EXPRESS UNLOCKED", "EXPERIENCE SPEED", (8, 22, 54), (42, 168, 255), (255, 212, 68)),
+        ("MASALA ROTARY", "TOKYO SPECIAL EDITION", "TOKYO EDITION", (46, 6, 12), (255, 42, 58), (255, 240, 215)),
+        ("DESI BEATS", "TOKYO NIGHT SOUND FEST", "MIDNIGHT FM 88.4", (18, 6, 42), (186, 68, 255), (68, 255, 198)),
     ]
-    for idx, (title, jp_sub, tag, bg, c1, c2) in enumerate(screen_specs):
+    for idx, (title, local_sub, tag, bg, c1, c2) in enumerate(screen_specs):
         W, H = 1024, 512
         yy, xx = np.mgrid[0:H, 0:W]
         diag = (xx / W) * 0.7 + (yy / H) * 0.3
@@ -456,40 +456,41 @@ def build_neon_signs():
         d.ellipse([690, 86, 950, 346], fill=c1, outline=(255, 255, 255), width=6)
         d.line([(650, 220), (990, 220)], fill=c2, width=10)
         f_big = load_font(118, bold=True, latin_only=True)
-        f_jp = load_font(52, bold=True)
+        f_local = load_font(52, bold=True, latin_only=True)
         f_tag = load_font(34, bold=True, latin_only=True)
         d.text((54, 84), title, font=f_big, fill=(255, 255, 255), stroke_width=4, stroke_fill=c1)
-        d.text((58, 254), jp_sub, font=f_jp, fill=c2)
+        d.text((58, 254), local_sub, font=f_local, fill=c2)
         d.rectangle([58, 358, 430, 424], fill=c1)
         d.text((82, 372), tag, font=f_tag, fill=(255, 255, 255))
         save_jpg(img, f"screen_media_{idx}.jpg", 92)
 
 
 # ---------------------------------------------------------------------------
-# 5. Ground-Floor Storefronts & Overhead Shuto Expressway Gantries
+# 5. Indian-Inspired Storefronts & Tokyo Ring Road Gantries
 # ---------------------------------------------------------------------------
 def build_storefronts():
-    print("  -> Japanese storefronts & highway gantries")
+    print("  -> desi storefronts & Tokyo highway gantries")
     specs = [
-        ("マート 24時間", "KONBINI", (12, 162, 118), (242, 128, 26), (255, 250, 240)),
-        ("渋谷 麺処 龍", "RAMEN NOODLES", (162, 22, 26), (28, 16, 16), (255, 215, 138)),
-        ("星乃 珈琲店", "TOKYO ROASTERY", (36, 26, 22), (196, 142, 72), (255, 232, 190)),
-        ("光電機ストア", "ELECTRONICS", (18, 62, 152), (255, 214, 34), (242, 248, 255)),
+        ("CHAI STOP", "CHAI & SNACKS", (12, 162, 118), (242, 128, 26), (255, 250, 240)),
+        ("MASALA KITCHEN", "STREET FOOD", (162, 22, 26), (28, 16, 16), (255, 215, 138)),
+        ("DESI ROASTERY", "CHAI HOUSE", (36, 26, 22), (196, 142, 72), (255, 232, 190)),
+        ("BHARAT TECH", "ELECTRONICS", (18, 62, 152), (255, 214, 34), (242, 248, 255)),
     ]
-    for idx, (jp, en, c_main, c_acc, c_lit) in enumerate(specs):
+    for idx, (local, en, c_main, c_acc, c_lit) in enumerate(specs):
         W, H = 1024, 384
         img = Image.new("RGB", (W, H), (22, 24, 30))
         d = ImageDraw.Draw(img)
         # Top fascia signboard
         d.rectangle([0, 0, W, 118], fill=c_main)
         d.rectangle([0, 96, W, 118], fill=c_acc)
-        if idx == 0:  # Konbini tricolor band
-            d.rectangle([0, 82, W, 96], fill=(248, 248, 248))
-            d.rectangle([0, 96, W, 110], fill=(242, 128, 26))
+        if idx == 0:  # Indian tricolor band with a simple navy wheel
+            d.rectangle([0, 82, W, 96], fill=(242, 128, 26))
+            d.rectangle([0, 96, W, 110], fill=(248, 248, 248))
             d.rectangle([0, 110, W, 124], fill=(12, 162, 118))
-        f_jp = load_font(58, bold=True)
+            d.ellipse([496, 97, 528, 109], outline=(0, 0, 128), width=3)
+        f_local = load_font(58, bold=True, latin_only=True)
         f_en = load_font(28, bold=True, latin_only=True)
-        d.text((42, 16), jp, font=f_jp, fill=(255, 255, 255))
+        d.text((42, 16), local, font=f_local, fill=(255, 255, 255))
         d.text((640, 34), en, font=f_en, fill=c_lit)
         # Bright interior window displays
         for bx in [36, 368, 700]:
@@ -505,14 +506,14 @@ def build_storefronts():
             d.line([(bx + 144, 148), (bx + 144, 360)], fill=(48, 52, 62), width=6)
         save_jpg(img, f"storefront_{idx}.jpg", 92)
 
-    # Shuto Expressway overhead green gantries (1024x320)
+    # Tokyo Ring Expressway overhead green gantries (1024x320)
     gantries = [
-        ("C1", "首都高 3号 渋谷線", "SHIBUYA  ↑  EXIT 300m"),
-        ("4", "新宿  ・  代々木", "SHINJUKU   1.2 km  ↑"),
-        ("B", "湾岸線 ・ お台場", "BAYSHORE / ODAIBA  →"),
-        ("C1", "東京タワー ・ 銀座", "TOKYO TOWER / GINZA  ←"),
+        ("C1", "TOKYO RING ROAD", "SHIBUYA  ↑  EXIT 300m"),
+        ("4", "SHINJUKU · GINZA", "SHINJUKU   1.2 km  ↑"),
+        ("B", "TOKYO BAY ROAD", "BAYSHORE / ODAIBA  →"),
+        ("C1", "TOWER · GINZA", "TOKYO TOWER / GINZA  ←"),
     ]
-    for idx, (shield, jp, en) in enumerate(gantries):
+    for idx, (shield, local, en) in enumerate(gantries):
         W, H = 1024, 320
         img = Image.new("RGB", (W, H), (0, 108, 62))
         d = ImageDraw.Draw(img)
@@ -524,9 +525,9 @@ def build_storefronts():
         sb = d.textbbox((0, 0), shield, font=f_sh)
         d.text((124 - (sb[2] - sb[0]) // 2, 114), shield, font=f_sh, fill=(255, 255, 255))
 
-        f_jp = load_font(74, bold=True)
-        f_en = load_font(44, bold=True)
-        d.text((238, 72), jp, font=f_jp, fill=(255, 255, 255))
+        f_local = load_font(74, bold=True, latin_only=True)
+        f_en = load_font(44, bold=True, latin_only=True)
+        d.text((238, 72), local, font=f_local, fill=(255, 255, 255))
         d.text((242, 186), en, font=f_en, fill=(235, 248, 238))
         save_jpg(img, f"gantry_{idx}.jpg", 92)
 
@@ -594,8 +595,8 @@ def build_props():
 
     # License plates
     for idx, (top, num, bg, fg) in enumerate([
-        ("品川 300", "せ 88-01", (242, 245, 240), (14, 78, 42)),
-        ("渋谷 330", "め 20-26", (242, 245, 240), (14, 78, 42)),
+        ("TOKYO 300", "MH 12 AB 26", (242, 245, 240), (14, 78, 42)),
+        ("TOKYO 330", "DL 08 XY 88", (242, 245, 240), (14, 78, 42)),
     ]):
         pl = Image.new("RGB", (512, 256), bg)
         pd = ImageDraw.Draw(pl)
@@ -604,7 +605,7 @@ def build_props():
         pd.text((48, 108), num, font=load_font(96, bold=True), fill=fg)
         save_jpg(pl, f"license_plate_{idx}.jpg", 92)
 
-    # Soft radial puff / flare / sakura petal sprites
+    # Soft radial puff / flare / Indian marigold petal sprites
     PS = 128
     yy, xx = np.mgrid[-1:1:complex(PS), -1:1:complex(PS)]
     r = np.sqrt(xx * xx + yy * yy)
@@ -624,12 +625,13 @@ def build_props():
     flare[:, :, 3] = (flare_a * 255).astype(np.uint8)
     save_png(Image.fromarray(flare, mode="RGBA"), "light_flare.png")
 
-    # Sakura blossom petal
+    # Saffron-and-gold marigold petal
     pet = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     pd = ImageDraw.Draw(pet)
-    pd.ellipse([10, 14, 54, 50], fill=(255, 198, 218, 245))
-    pd.polygon([(26, 12), (32, 22), (38, 12)], fill=(0, 0, 0, 0))
-    save_png(pet.filter(ImageFilter.GaussianBlur(0.7)), "sakura_petal.png")
+    pd.ellipse([9, 10, 55, 55], fill=(255, 153, 35, 245))
+    pd.ellipse([18, 18, 46, 48], fill=(255, 198, 62, 235))
+    pd.ellipse([26, 25, 38, 41], fill=(255, 234, 132, 245))
+    save_png(pet.filter(ImageFilter.GaussianBlur(0.7)), "marigold_petal.png")
 
     # Tileable multi-ring rain ripple normal map
     RS = 256

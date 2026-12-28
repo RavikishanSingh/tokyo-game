@@ -192,7 +192,7 @@ export class GameEngine {
     this.scene.add(rimFill);
 
     // Weather particles, rain streaks, splash rings, smoke, sparks, sakura petals, skidmarks
-    this.fx = new WeatherFX(this.scene, this.assets.textures.smokePuff, this.assets.textures.sakuraPetal);
+    this.fx = new WeatherFX(this.scene, this.assets.textures.smokePuff, this.assets.textures.marigoldPetal);
 
     // Player sports car spawned right on the iconic south approach to Shibuya Scramble!
     this.playerPhysics = new VehiclePhysics(CAR_SPECS[this.carId]);
@@ -1042,12 +1042,12 @@ export class GameEngine {
     const p = this.playerPhysics;
     const dist = getDistrictName(p.x, p.z, p.y);
     const layout = getCityLayout();
-    let nearbyEvent: { id: RaceEventId; name: string; jpName: string; type: string; dist: number } | null = null;
+    let nearbyEvent: { id: RaceEventId; name: string; hiName: string; type: string; dist: number } | null = null;
     if (!this.activeEvent) {
       for (const ev of layout.events) {
         const d = Math.hypot(p.x - ev.waypoints[0].x, p.z - ev.waypoints[0].z);
         if (d < 28 && (!nearbyEvent || d < nearbyEvent.dist)) {
-          nearbyEvent = { id: ev.id, name: ev.name, jpName: ev.jpName, type: ev.type, dist: Math.round(d) };
+          nearbyEvent = { id: ev.id, name: ev.name, hiName: ev.hiName, type: ev.type, dist: Math.round(d) };
         }
       }
     }
@@ -1104,7 +1104,7 @@ export class GameEngine {
       graphicsPreset: this.graphicsPreset,
       muted: this.audio.isMuted(),
       district: dist.en,
-      jpDistrict: dist.jp,
+      hiDistrict: dist.hi,
       headingDeg: Math.round(((-p.heading * 180) / Math.PI + 360) % 360),
       playerX: p.x,
       playerZ: p.z,
