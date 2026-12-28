@@ -13,13 +13,13 @@ import {
   WeatherPresetId,
 } from '../types';
 import { useGameStore } from '../../store/useGameStore';
-import { loadAllGameAssets, GameAssets } from '../world/AssetLoader';
+import { loadAdditionalCarModel, loadAllGameAssets, GameAssets } from '../world/AssetLoader';
 import { SkyAndWeather } from '../graphics/SkyAndWeather';
 import { WeatherFX } from '../graphics/WeatherFX';
 import { BuiltCity, buildCity } from '../world/CityBuilder';
 import { WaterAndNatureFX } from '../graphics/WaterAndNatureFX';
 import { CyberLifeSystem } from '../npc/CyberLifeSystem';
-import { getCityLayout, getDistrictName, getSurfaceInfo } from '../world/CityLayout';
+import { getCityLayout, getDistrictName, getSurfaceInfo, isInTunnel, ROAD_COORDS, TUNNEL_ZONES } from '../world/CityLayout';
 import { VehiclePhysics } from '../physics/VehiclePhysics';
 import { VehicleVisual } from '../vehicles/VehicleVisual';
 import { TrafficSystem } from '../npc/TrafficSystem';
@@ -48,6 +48,8 @@ export class GameEngine {
 
   private playerPhysics!: VehiclePhysics;
   private playerVisual!: VehicleVisual;
+  private importedCarModels = new Map<CarId, THREE.Group>();
+  private carLoadToken = 0;
 
   private backend: 'WebGPU' | 'WebGL2' = 'WebGPU';
   private phase: GamePhase = 'loading';
@@ -106,6 +108,8 @@ export class GameEngine {
   private skidTimer = 0;
   private smokeTimer = 0;
   private lastLightningFlash = 0;
+  private dynScale = 1.0;
+  private adaptTimer = 2.0;
 
   // Exposed read-only/helper telemetry for UI minimap
   public getMinimapState() {
@@ -194,7 +198,7 @@ export class GameEngine {
     this.playerPhysics = new VehiclePhysics(CAR_SPECS[this.carId]);
     this.playerPhysics.reset(0, 0, 42, 0);
     this.playerVisual = new VehicleVisual(true, this.assets.textures.lightFlare, this.assets.textures.licensePlate);
-    this.playerVisual.setModel(this.assets.models.cars[this.carId], this.carColor);
+    this.playerVisual.setModel(this.assets.models.cars[this.carId], this.carColor, CAR_SPECS[this.carId].modelYawOffset);
     this.scene.add(this.playerVisual.root);
 
     // Dynamic left-hand Japanese traffic, crowds with umbrellas, and AI racers
@@ -336,7 +340,22 @@ export class GameEngine {
     const spec = CAR_SPECS[id];
     this.carColor = spec.defaultColor;
     this.playerPhysics.setCarSpec(spec);
-    this.playerVisual.setModel(this.assets.models.cars[id], this.carColor);
+    const loadedModel = this.assets.models.cars[id] ?? this.importedCarModels.get(id);
+    if (loadedModel) {
+      this.playerVisual.setModel(loadedModel, this.carColor, spec.modelYawOffset);
+    } else {
+      const token = ++this.carLoadToken;
+      void loadAdditionalCarModel(spec.modelFile).then((model) => {
+        this.importedCarModels.set(id, model);
+        if (this.disposed || token !== this.carLoadToken || this.carId !== id) return;
+        this.playerVisual.setModel(model, this.carColor, spec.modelYawOffset);
+        this.syncHudImmediate();
+      }).catch((error: unknown) => {
+        if (this.disposed || token !== this.carLoadToken || this.carId !== id) return;
+        console.error(`Unable to load ${spec.name}; keeping the current vehicle visible.`, error);
+        this.syncHudImmediate();
+      });
+    }
     this.syncHudImmediate();
   }
 
@@ -359,8 +378,19 @@ export class GameEngine {
   }
 
   public cycleCamera() {
-    const order: CameraMode[] = ['chase_near', 'chase_far', 'hood', 'orbit'];
+    const order: CameraMode[] = ['chase_near', 'chase_far', 'hood', 'orbit', 'cinematic'];
     this.cameraMode = order[(order.indexOf(this.cameraMode) + 1) % order.length];
+    this.syncHudImmediate();
+  }
+
+  public setAutoWeather(enabled: boolean) {
+    this.sky.setAutoWeather(enabled);
+    this.syncHudImmediate();
+  }
+
+  public repairCar() {
+    this.playerPhysics.repair();
+    this.audio.playChime(660, 0.2);
     this.syncHudImmediate();
   }
 
@@ -396,8 +426,8 @@ export class GameEngine {
     if (p.y > 4.5) {
       this.playerPhysics.reset(p.x, 8.6, p.z, p.heading);
     } else {
-      const nearestX = [ -420, -240, 0, 240, 420 ].reduce((a, b) => Math.abs(p.x - a) < Math.abs(p.x - b) ? a : b);
-      const nearestZ = [ -420, -240, 0, 240, 420 ].reduce((a, b) => Math.abs(p.z - a) < Math.abs(p.z - b) ? a : b);
+      const nearestX = ROAD_COORDS.reduce((a, b) => Math.abs(p.x - a) < Math.abs(p.x - b) ? a : b);
+      const nearestZ = ROAD_COORDS.reduce((a, b) => Math.abs(p.z - a) < Math.abs(p.z - b) ? a : b);
       if (Math.abs(p.x - nearestX) < Math.abs(p.z - nearestZ)) {
         this.playerPhysics.reset(nearestX, 0, p.z, 0);
       } else {
@@ -407,13 +437,15 @@ export class GameEngine {
     this.snapCamera();
   }
 
-  public teleportDistrict(name: 'shibuya' | 'shinjuku' | 'sakura' | 'bayfront' | 'expressway') {
+  public teleportDistrict(name: 'shibuya' | 'shinjuku' | 'sakura' | 'bayfront' | 'expressway' | 'industrial' | 'tunnel') {
     const map: Record<typeof name, [number, number, number, number]> = {
       shibuya: [0, 0, 42, 0],
       shinjuku: [-240, 0, -100, 0],
       sakura: [240, 0, -40, 0],
-      bayfront: [-80, 0, 420, -Math.PI / 2],
+      bayfront: [-80, 0, 660, -Math.PI / 2],
       expressway: [330, 8.6, 80, 0],
+      industrial: [-280, 0, 676, -Math.PI / 2],
+      tunnel: [42, 0, 420, -Math.PI / 2],
     };
     const [x, y, z, h] = map[name];
     this.playerPhysics.reset(x, y, z, h);
@@ -557,6 +589,7 @@ export class GameEngine {
 
     const layout = getCityLayout();
     const p = this.playerPhysics;
+    const inTunnel = isInTunnel(p.x, p.y, p.z);
 
     // Gather driving input
     const locked = this.phase !== 'playing' || this.raceCountdown > 0;
@@ -582,7 +615,7 @@ export class GameEngine {
       const fixedDt = 1 / 120;
       let steps = 0;
       while (this.accumulator >= fixedDt && steps < 6) {
-        p.step(fixedDt, input, this.sky.wetness, layout.colliders);
+        p.step(fixedDt, input, this.sky.roadWetness, layout.colliders, inTunnel ? 0 : this.sky.windSpeed);
         this.accumulator -= fixedDt;
         steps++;
       }
@@ -744,8 +777,8 @@ export class GameEngine {
         );
       }
 
-      // Sync Player Car Visual
-      this.playerVisual.syncFromPhysics(p, this.headlightsOn, this.elapsed);
+      // Sync Player Car Visual (dynamic rain sheen & damage cues!)
+      this.playerVisual.syncFromPhysics(p, this.headlightsOn, this.elapsed, this.sky.roadWetness);
 
       // Update Traffic & Animated Crowds
       this.traffic.update(
@@ -769,41 +802,81 @@ export class GameEngine {
         },
         () => {
           if (this.phase === 'playing') this.addSkillPoints('NEAR MISS', 450);
-        }
+        },
+        this.sky.roadWetness
       );
-      this.crowds.update(dt, this.elapsed, this.sky.rainIntensity, this.camera.position.x, this.camera.position.z);
+      this.crowds.update(
+        dt,
+        this.elapsed,
+        this.sky.rainIntensity,
+        this.camera.position.x,
+        this.camera.position.z,
+        p.x,
+        p.z,
+        this.sky.windSpeed
+      );
 
-      // Update Web Audio
+      // Update Spatialized Web Audio (interior muffling, tunnel resonance, river/waterfall roar, dragon drone!)
+      const wfDist = Math.hypot(p.x - 118, p.z - -150);
+      const dragonDist = this.cyberLife.getNearestDragonDistance(p.x, p.y, p.z);
+      const shibuyaDist = Math.hypot(p.x, p.z);
       this.audio.update(
         p.spec,
         p.rpm,
         input.throttle,
         p.turboBoost,
         p.slipRatio,
-        this.sky.wetness,
+        this.sky.roadWetness,
         this.sky.rainIntensity,
         p.nitroActive,
-        p.speedKmh
+        p.speedKmh,
+        {
+          windSpeed: this.sky.windSpeed,
+          waterfallDist: wfDist,
+          dragonDist,
+          shibuyaDist,
+          interiorMode: this.cameraMode === 'hood',
+          inTunnel,
+        }
       );
     }
 
     // Update Camera
     this.updateCamera(dt, p);
 
-    // Update Sky, Volumetric Clouds, Dynamic IBL, Thunder, City Neon/Signals & Weather FX
-    this.sky.update(dt, this.camera.position, new THREE.Vector3(p.x, p.y, p.z));
+    // Update Sky, Volumetric Clouds, Dynamic IBL, Delayed Thunder, City Neon/Signals & Weather FX
+    this.sky.update(dt, this.camera.position, new THREE.Vector3(p.x, p.y, p.z), this.elapsed);
     this.sky.updateEnvMapIfNeeded(this.renderer, this.scene);
-    if (this.sky.lightningFlash > 0.75 && this.lastLightningFlash <= 0.75) {
-      this.audio.playThunder();
+    // Drain distance-delayed thunder queue for authentic flash-then-roll acoustics!
+    for (let ti = this.sky.thunderDelayQueue.length - 1; ti >= 0; ti--) {
+      if (this.sky.thunderDelayQueue[ti] <= 0) {
+        this.sky.thunderDelayQueue.splice(ti, 1);
+        this.audio.playThunder();
+      }
     }
     this.lastLightningFlash = this.sky.lightningFlash;
+
+    // Gentle adaptive dynamic resolution scaling to preserve smooth frame pacing
+    this.adaptTimer -= dt;
+    if (this.adaptTimer <= 0 && this.phase === 'playing') {
+      this.adaptTimer = 1.6;
+      const baseDpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      if (this.currentFps < 36 && this.dynScale > 0.76) {
+        this.dynScale = Math.max(0.76, this.dynScale - 0.08);
+        this.renderer.setPixelRatio(Math.max(0.75, baseDpr * this.dynScale));
+      } else if (this.currentFps > 54 && this.dynScale < 1.0) {
+        this.dynScale = Math.min(1.0, this.dynScale + 0.06);
+        this.renderer.setPixelRatio(baseDpr * this.dynScale);
+      }
+    }
 
     this.renderer.toneMappingExposure = this.sky.exposure;
     if (this.bloomNode) {
       this.bloomNode.strength.value = this.sky.bloomStrength;
     }
 
-    this.city.updateDynamic(this.elapsed, this.sky.neonBoost, this.sky.wetness, this.sky.rainIntensity);
+    this.city.setPlanarReflections(!inTunnel && this.graphicsPreset !== 'balanced');
+    this.city.updateDynamic(this.elapsed, this.sky.neonBoost, this.sky.roadWetness, this.sky.rainIntensity, this.sky.windSpeed);
     this.waterFX.update(this.elapsed, this.camera, this.sky.neonBoost);
     this.cyberLife.update(dt, this.elapsed);
     this.fx.update(
@@ -812,7 +885,10 @@ export class GameEngine {
       new THREE.Vector3(p.x, p.y, p.z),
       new THREE.Vector3(p.vx, p.vy, p.vz),
       this.sky.rainIntensity,
-      this.elapsed
+      this.elapsed,
+      this.sky.windSpeed,
+      p.damage,
+      inTunnel
     );
 
     // Render via WebGPU PostProcessing (with selective HDR bloom!) or direct render fallback
@@ -884,7 +960,23 @@ export class GameEngine {
       return;
     }
 
-    // Smooth Forza third-person chase camera with drift lateral lead!
+    if (this.cameraMode === 'cinematic') {
+      // Sweeping low-angle Forza Horizon showcase pan for free-roam exploration!
+      this.orbitAngle += dt * 0.28;
+      const sway = Math.sin(this.orbitAngle) * 1.4;
+      const desired = new THREE.Vector3(
+        p.x + Math.sin(this.orbitAngle) * 10.5 - fx * 3.5,
+        p.y + 1.65 + Math.cos(this.elapsed * 0.45) * 0.45,
+        p.z + Math.cos(this.orbitAngle) * 10.5 - fz * 3.5
+      );
+      this.camPos.lerp(desired, 1 - Math.exp(-dt * 3.2));
+      this.camLook.lerp(new THREE.Vector3(p.x + rx * sway * 0.4, p.y + 1.05, p.z + rz * sway * 0.4), 1 - Math.exp(-dt * 6.0));
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(this.camLook);
+      return;
+    }
+
+    // Smooth Forza third-person chase camera with drift lateral lead + collision/tunnel avoidance!
     const distBase = this.cameraMode === 'chase_far' ? 10.6 : 7.3;
     const dist = distBase + (p.nitroActive ? 0.9 : 0) + Math.min(1.2, p.speedKmh * 0.004);
     const height = this.cameraMode === 'chase_far' ? 3.5 : 2.38;
@@ -895,6 +987,25 @@ export class GameEngine {
       Math.max(getSurfaceInfo(p.x - fx * dist, p.z - fz * dist, p.y).height + 0.9, p.y + height) + sy,
       p.z - fz * dist - rz * driftLead
     );
+
+    // Clamp camera height strictly below tunnel ceiling when inside Bayshore/Westside tunnel!
+    for (const tz of TUNNEL_ZONES) {
+      const inT = tz.axis === 'ew'
+        ? Math.abs(desiredPos.z - tz.cz) < tz.halfW && Math.abs(desiredPos.x - tz.cx) < tz.length * 0.5 + 2
+        : Math.abs(desiredPos.x - tz.cx) < tz.halfW && Math.abs(desiredPos.z - tz.cz) < tz.length * 0.5 + 2;
+      if (inT && p.y < 6.0) desiredPos.y = Math.min(desiredPos.y, tz.ceilingY - 1.35);
+    }
+
+    // Pull chase camera smoothly forward if a building facade sits between car & camera!
+    const cols = getCityLayout().colliders;
+    for (let ci = 0; ci < cols.length; ci++) {
+      const c = cols[ci];
+      if (c.kind !== 'building' || p.y > c.maxY - 1.0) continue;
+      if (desiredPos.x > c.minX - 0.8 && desiredPos.x < c.maxX + 0.8 && desiredPos.z > c.minZ - 0.8 && desiredPos.z < c.maxZ + 0.8) {
+        desiredPos.lerp(new THREE.Vector3(p.x, p.y + 1.85, p.z), 0.62);
+        break;
+      }
+    }
     const desiredLook = new THREE.Vector3(
       p.x + fx * 5.2 + rx * driftLead * 0.35,
       p.y + 1.15,
@@ -979,6 +1090,13 @@ export class GameEngine {
       isDrifting: p.isDrifting,
       handbrake: this.keys.has('Space') || this.touchHandbrake,
       headlightsOn: this.headlightsOn,
+      damage: p.damage,
+      turnSignal: p.turnSignal,
+      reversing: p.reversing,
+      inTunnel: isInTunnel(p.x, p.y, p.z),
+      autoWeather: this.sky.autoWeather,
+      roadWetness: this.sky.roadWetness,
+      windSpeed: Math.round(this.sky.windSpeed * 10) / 10,
       carId: this.carId,
       carColor: this.carColor,
       weatherId: this.sky.currentPresetId,
@@ -1007,11 +1125,14 @@ export class GameEngine {
 
   public dispose() {
     this.disposed = true;
+    this.carLoadToken += 1;
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     this.audio.dispose();
+    this.playerVisual?.dispose();
+    this.fx?.dispose();
     this.renderer?.dispose();
     if (this.renderer?.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

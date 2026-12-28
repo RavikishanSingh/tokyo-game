@@ -64,10 +64,14 @@ export class VehiclePhysics {
   public heave = 0;
   public wheelSpin = 0;
   public wheelCompress = [0, 0, 0, 0]; // fl, fr, rl, rr
+  public tireSquash = [0, 0, 0, 0]; // visual vertical sidewall deflection per tire!
   public slipRatio = 0;
   public isDrifting = false;
   public braking = false;
   public reversing = false;
+  public turnSignal: -1 | 0 | 1 = 0;
+  public damage = 0; // 0..1 progressive damage from hard impacts
+  public hydroplaning = false;
   public grounded = true;
   public airTime = 0;
   public surfaceType: 'road' | 'sidewalk' | 'expressway' | 'ramp' | 'park' | 'water' = 'road';
@@ -106,9 +110,15 @@ export class VehiclePhysics {
     this.isDrifting = false;
     this.grounded = true;
     this.airTime = 0;
+    this.turnSignal = 0;
+    this.hydroplaning = false;
   }
 
-  public step(dt: number, input: CarInput, wetness: number, colliders: AABBCollider[]) {
+  public repair() {
+    this.damage = 0;
+  }
+
+  public step(dt: number, input: CarInput, wetness: number, colliders: AABBCollider[], windSpeed = 0) {
     const sp = this.spec;
     this.justShifted = false;
     this.bovTriggered = false;
@@ -129,12 +139,21 @@ export class VehiclePhysics {
     const surf = getSurfaceInfo(this.x, this.z, this.y);
     this.surfaceType = surf.surfaceType;
 
-    // Wetness reduces tire grip dynamically (feels slicker yet super controllable!)
-    const wetGrip = 1.0 - wetness * 0.24;
-    const baseGrip = surf.gripMult * wetGrip;
+    // Wetness reduces tire grip dynamically + high-speed puddle hydroplaning micro-pull!
+    const absSpeed = Math.abs(vF);
+    const wetGrip = 1.0 - wetness * 0.25;
+    const damageGrip = 1.0 - this.damage * 0.08;
+    const baseGrip = surf.gripMult * wetGrip * damageGrip;
+    this.hydroplaning = wetness > 0.78 && absSpeed > 32 && this.grounded && surf.surfaceType === 'road';
+
+    // Automatic subtle turn-signal suggestion on strong low-speed cornering
+    if (Math.abs(input.steer) > 0.78 && this.speedKmh < 120) {
+      this.turnSignal = input.steer > 0 ? -1 : 1; // left=-1, right=+1
+    } else if (Math.abs(input.steer) < 0.15) {
+      this.turnSignal = 0;
+    }
 
     // Speed-sensitive steering lock (sharp at low speed, stable at 280+ km/h!)
-    const absSpeed = Math.abs(vF);
     const maxSteer = THREE_lerp(0.62, 0.21, Math.min(1, absSpeed / 58));
     const targetSteer = input.steer * maxSteer;
     this.steerAngle += (targetSteer - this.steerAngle) * Math.min(1, dt * 11.5);
@@ -203,7 +222,8 @@ export class VehiclePhysics {
     let driveForce = 0;
     this.braking = false;
     this.reversing = false;
-    const maxSpdMs = sp.maxSpeedKmh / 3.6;
+    // Subtle aerodynamic damage cap (never cripples drivability — caps penalty at 14%!)
+    const maxSpdMs = (sp.maxSpeedKmh * (1.0 - this.damage * 0.14)) / 3.6;
 
     if (this.gear >= 1) {
       if (input.throttle > 0 && this.shiftCooldown < 0.12) {
@@ -224,9 +244,11 @@ export class VehiclePhysics {
       }
     } else {
       // Reverse gear
-      if (input.brake > 0 && vF > -14) {
-        driveForce = -input.brake * sp.maxPower * 0.42;
+      if (input.brake > 0) {
         this.reversing = true;
+        if (vF > -14) {
+          driveForce = -input.brake * sp.maxPower * 0.42;
+        }
       } else if (input.throttle > 0) {
         driveForce = input.throttle * sp.brakeForce;
         this.braking = true;
@@ -238,9 +260,10 @@ export class VehiclePhysics {
       this.braking = true;
     }
 
-    // Aerodynamic drag + rolling resistance
-    const drag = 0.46 * vF * Math.abs(vF);
-    const rolling = 185 * vF;
+    // Realistic quadratic aerodynamic drag + modest constant/viscous rolling resistance
+    // (previously `185 * vF` created 9,250 N drag at 180 km/h, preventing sports cars from reaching top speed!)
+    const drag = 0.42 * vF * Math.abs(vF);
+    const rolling = (Math.abs(vF) > 0.2 ? 260 * Math.sign(vF) : 0) + 18 * vF;
     const longAccel = this.grounded ? (driveForce - drag - rolling) / sp.mass : 0;
 
     if (this.grounded) {
@@ -296,7 +319,10 @@ export class VehiclePhysics {
       this.slipRatio = Math.min(1.5, slipAngle / 0.42 + (input.handbrake && absSpeed > 6 ? 0.55 : 0));
       this.isDrifting = absSpeed > 8.5 && (slipAngle > 0.16 || (input.handbrake && absSpeed > 7));
 
-      // Recompute world velocity
+      // Recompute world velocity + subtle storm crosswind & hydroplaning pull at high speed!
+      const crosswindForce = this.grounded ? (windSpeed * 0.022 * Math.min(1, absSpeed / 30)) : 0;
+      const hydroPull = this.hydroplaning ? Math.sin(this.x * 0.17 + this.z * 0.19) * 0.45 : 0;
+      vR += (crosswindForce + hydroPull) * dt;
       this.vx = vF * nfx + vR * nrx;
       this.vz = vF * nfz + vR * nrz;
       this.forwardSpeed = vF;
@@ -340,13 +366,16 @@ export class VehiclePhysics {
     }
     this.heave *= Math.pow(0.02, dt);
 
-    // Individual wheel suspension compression matching pitch/roll/heave
+    // Individual wheel suspension compression & subtle tire sidewall squash under weight transfer!
     const halfPitch = this.pitch * 1.1;
     const halfRoll = this.roll * 0.9;
     this.wheelCompress[0] = THREE_clamp(-halfPitch + halfRoll + this.heave, -0.09, 0.09);
     this.wheelCompress[1] = THREE_clamp(-halfPitch - halfRoll + this.heave, -0.09, 0.09);
     this.wheelCompress[2] = THREE_clamp(halfPitch + halfRoll + this.heave, -0.09, 0.09);
     this.wheelCompress[3] = THREE_clamp(halfPitch - halfRoll + this.heave, -0.09, 0.09);
+    for (let wi = 0; wi < 4; wi++) {
+      this.tireSquash[wi] = THREE_clamp(this.wheelCompress[wi] * 0.55 + (this.isDrifting ? 0.015 : 0), -0.03, 0.065);
+    }
 
     // Elevated Expressway side guardrail containment (so you don't accidentally fall off during 300km/h cornering!)
     if (this.y > 6.5) {
@@ -421,6 +450,9 @@ export class VehiclePhysics {
           this.vz *= 0.91;
           this.yawRate *= 0.5;
           if (Math.abs(vn) > 2.0) {
+            if (Math.abs(vn) > 6.5) {
+              this.damage = Math.min(1.0, this.damage + (Math.abs(vn) - 5.0) * 0.018);
+            }
             this.collisions.push({
               impactSpeed: Math.abs(vn),
               pointX: cx, pointY: this.y + 0.65, pointZ: cz,

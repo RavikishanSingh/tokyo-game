@@ -1,22 +1,23 @@
 import { RaceEventSpec, Vec2 } from '../types';
 
 /**
- * Single Source of Truth for the 1,100m x 1,100m Japanese Metropolis:
- *   - Road grid: arterial boulevards at X, Z in [-420, -240, 0, 240, 420]
+ * Single Source of Truth for the expanded 1,660m x 1,550m Japanese Metropolis:
+ *   - Road grid: central boulevards plus outer Tokyo neighborhoods at X, Z in
+ *     [-660, -420, -240, 0, 240, 420, 660]
  *   - Shibuya Scramble Core: (0, 0) intersection plaza
  *   - Shinjuku Skyscraper District: NW quadrant (x < -120, z < -120)
  *   - Sakura Shrine Park & Torii Avenue: NE quadrant (x > 120, z < -60)
  *   - Tokyo Tower Landmark Plaza: (240, -240) / overlooking central & park avenues
- *   - Tokyo Bayfront & Sparkling Water: z > 455 (with seawall promenade at z = 420)
+ *   - Tokyo Bayfront & Sparkling Water: z > 720 (with a long outer waterfront promenade)
  *   - Elevated Shuto Expressway Loop: rounded-corner ring road at radius ~335m, Y = 8.6m
  *     with 2 smooth drive-on/off ramps along Z=0 (west & east) connecting Y=0 <-> Y=8.6m!
  */
 
-export const WORLD_HALF = 560;
-export const ROAD_COORDS = [-420, -240, 0, 240, 420] as const;
+export const WORLD_HALF = 830;
+export const ROAD_COORDS = [-660, -420, -240, 0, 240, 420, 660] as const;
 export const ROAD_HALF_WIDTH = 13.0; // 26m wide 4-lane Tokyo boulevards
 export const SIDEWALK_WIDTH = 8.0; // Wide Shibuya sidewalks extending to ±21m from center
-export const BAY_WATER_Z = 456;
+export const BAY_WATER_Z = 720;
 export const EXPRESSWAY_Y = 8.6;
 export const EXPRESSWAY_HALF_W = 9.0; // 18m elevated deck (3 lanes + shoulders)
 
@@ -39,9 +40,50 @@ export interface BuildingSlot {
   w: number;
   d: number;
   rotY: number;
-  kind: 'glass' | 'setback' | 'midrise' | 'flagship';
+  kind: 'glass' | 'setback' | 'midrise' | 'flagship' | 'danchi' | 'warehouse';
   scale: number;
   district: string;
+}
+
+export interface TunnelZone {
+  id: string;
+  axis: 'ns' | 'ew';
+  cx: number;
+  cz: number;
+  length: number; // total length along axis
+  segments: number; // 18m segments
+  halfW: number;
+  ceilingY: number;
+}
+
+export const TUNNEL_ZONES: TunnelZone[] = [
+  // Shuto Bayshore Acoustic Tunnel (east-west along Z=420 between X=60..168, 6 segments = 108m!)
+  { id: 'bayshore_tunnel', axis: 'ew', cx: 114, cz: 420, length: 108, segments: 6, halfW: 14.0, ceilingY: 8.4 },
+  // Westside Shinjuku Approach Tunnel (north-south along X=-240 between Z=54..144, 5 segments = 90m!)
+  { id: 'westside_tunnel', axis: 'ns', cx: -240, cz: 99, length: 90, segments: 5, halfW: 14.0, ceilingY: 8.4 },
+];
+
+export function isInTunnel(x: number, y: number, z: number): boolean {
+  if (y > 7.8) return false;
+  for (const t of TUNNEL_ZONES) {
+    if (t.axis === 'ew') {
+      if (Math.abs(z - t.cz) <= t.halfW && Math.abs(x - t.cx) <= t.length * 0.5) return true;
+    } else {
+      if (Math.abs(x - t.cx) <= t.halfW && Math.abs(z - t.cz) <= t.length * 0.5) return true;
+    }
+  }
+  return false;
+}
+
+export function isNearTunnelStructure(x: number, z: number, margin = 4.5): boolean {
+  for (const t of TUNNEL_ZONES) {
+    if (t.axis === 'ew') {
+      if (Math.abs(z - t.cz) <= t.halfW + margin && Math.abs(x - t.cx) <= t.length * 0.5 + margin) return true;
+    } else {
+      if (Math.abs(x - t.cx) <= t.halfW + margin && Math.abs(z - t.cz) <= t.length * 0.5 + margin) return true;
+    }
+  }
+  return false;
 }
 
 export interface SurfaceInfo {
@@ -152,9 +194,10 @@ export function evaluateRamp(x: number, z: number): { onRamp: boolean; y: number
 
 export function isOnGroundRoad(x: number, z: number): boolean {
   if (z > BAY_WATER_Z - 6) return false;
+  const roadSpan = WORLD_HALF - 40;
   for (const rc of ROAD_COORDS) {
-    if (Math.abs(x - rc) <= ROAD_HALF_WIDTH && Math.abs(z) <= BAY_WATER_Z - 6 && z >= -445) return true;
-    if (Math.abs(z - rc) <= ROAD_HALF_WIDTH && Math.abs(x) <= 445) return true;
+    if (Math.abs(x - rc) <= ROAD_HALF_WIDTH && Math.abs(z) <= roadSpan && z >= -roadSpan) return true;
+    if (Math.abs(z - rc) <= ROAD_HALF_WIDTH && Math.abs(x) <= roadSpan) return true;
   }
   // Shibuya Scramble Plaza wider rounded square
   if (Math.abs(x) <= 24 && Math.abs(z) <= 24) return true;
@@ -163,10 +206,13 @@ export function isOnGroundRoad(x: number, z: number): boolean {
 
 export function isOnSidewalk(x: number, z: number): boolean {
   if (z > BAY_WATER_Z) return false;
+  // Continuous waterfront boardwalk joining the last boulevard to the seawall.
+  if (Math.abs(z - (BAY_WATER_Z - 24)) <= 16 && Math.abs(x) <= WORLD_HALF - 70) return true;
   const sw = ROAD_HALF_WIDTH + SIDEWALK_WIDTH;
+  const roadSpan = WORLD_HALF - 40;
   for (const rc of ROAD_COORDS) {
-    if (Math.abs(x - rc) <= sw && z <= BAY_WATER_Z && z >= -445) return true;
-    if (Math.abs(z - rc) <= sw && Math.abs(x) <= 445) return true;
+    if (Math.abs(x - rc) <= sw && z <= BAY_WATER_Z && z >= -roadSpan) return true;
+    if (Math.abs(z - rc) <= sw && Math.abs(x) <= roadSpan) return true;
   }
   return false;
 }
@@ -204,11 +250,17 @@ export function getSurfaceInfo(x: number, z: number, prevY = 0): SurfaceInfo {
 
 export function getDistrictName(x: number, z: number, y = 0): { en: string; jp: string } {
   if (y > 4.5) return { en: 'SHUTO EXPRESSWAY C1', jp: '首都高速都心環状線' };
+  if (isInTunnel(x, y, z)) return { en: 'BAYSHORE ACOUSTIC TUNNEL', jp: '湾岸トンネル' };
   if (x > 20 && x < 260 && z < 16 && z > -260) return { en: 'SAKURA SHRINE PARK', jp: '桜神社公園' };
   if (Math.hypot(x, z) < 110) return { en: 'SHIBUYA SCRAMBLE', jp: '渋谷スクランブル' };
+  if (x < -470 && z > 520) return { en: 'KAWASAKI DOCKLANDS', jp: '川崎臨海部' };
+  if (z > 520) return { en: 'TOKYO BAY OUTER RING', jp: '東京湾外環' };
+  if (x < -110 && z > 240) return { en: 'KAIYO INDUSTRIAL DOCK', jp: '海洋工業埠頭' };
   if (z > 300) return { en: 'TOKYO BAYFRONT', jp: 'お台場湾岸通り' };
   if (x < -100 && z < -60) return { en: 'SHINJUKU TOWERS', jp: '新宿高層ビル街' };
+  if (x < -250 || (x > 250 && z > 60)) return { en: 'RESIDENTIAL DANCHI', jp: '都市団地街' };
   if (x > 100 && z >= 16) return { en: 'AKIHABARA ELECTRIC', jp: '秋葉原電気街' };
+  if (Math.abs(x) > 470 || z < -500) return { en: 'TOKYO SUBURBS', jp: '東京郊外' };
   return { en: 'GINZA BOULEVARD', jp: '銀座中央通り' };
 }
 
@@ -232,6 +284,9 @@ export interface CityLayoutData {
   trafficLanes: TrafficLanePath[];
   pedestrianLoops: Vec2[][];
   gantries: Array<{ x: number; y: number; z: number; rotY: number; signIdx: number }>;
+  utilityPoles: Array<{ x: number; z: number; rotY: number; groupId: number }>;
+  containers: Array<{ x: number; y: number; z: number; rotY: number; texIdx: number }>;
+  cranes: Array<{ x: number; z: number; rotY: number }>;
 }
 
 let cachedLayout: CityLayoutData | null = null;
@@ -245,13 +300,8 @@ export function getCityLayout(): CityLayoutData {
   const toriiGates: CityLayoutData['toriiGates'] = [];
   const tokyoTowerPos: Vec2 = { x: 188, z: -182 };
 
-  // Reserve a block center around every road pair: intervals between [-420,-240,0,240,420]
-  const intervals: Array<[number, number]> = [
-    [-420, -240],
-    [-240, 0],
-    [0, 240],
-    [240, 420],
-  ];
+  // Every neighboring pair of arterials becomes a walkable, detailed city block.
+  const intervals: Array<[number, number]> = ROAD_COORDS.slice(0, -1).map((start, i) => [start, ROAD_COORDS[i + 1]]);
 
   // Clear margin from road centerline (road 13m + sidewalk 8m + building setback 6m = 27m)
   const margin = ROAD_HALF_WIDTH + SIDEWALK_WIDTH + 6;
@@ -349,15 +399,27 @@ export function getCityLayout(): CityLayoutData {
             continue;
           }
 
-          const isShinjuku = cx < -60 && cz < -60;
+          const isShinjuku = cx < -60 && cz < -60 && Math.abs(cx) < 470 && Math.abs(cz) < 470;
           const isShibuya = Math.hypot(cx, cz) < 220;
+          const isIndustrial = cx < -120 && cz > 240;
+          const isResidential = !isShinjuku && !isShibuya && !isIndustrial && (cx < -240 || cx > 240 || Math.abs(cz) > 470);
           const rVal = rng();
           let kind: BuildingSlot['kind'] = 'midrise';
           let scale = 0.85 + rng() * 0.45;
           let bw = 18;
           let bd = 16;
 
-          if (isShinjuku) {
+          if (isIndustrial) {
+            kind = rVal < 0.72 ? 'warehouse' : 'danchi';
+            scale = kind === 'warehouse' ? 0.92 + rng() * 0.35 : 0.78 + rng() * 0.28;
+            bw = kind === 'warehouse' ? 24 : 22;
+            bd = kind === 'warehouse' ? 16 : 10;
+          } else if (isResidential) {
+            kind = rVal < 0.56 ? 'danchi' : (rVal < 0.84 ? 'midrise' : 'setback');
+            scale = kind === 'danchi' ? 0.82 + rng() * 0.42 : 0.82 + rng() * 0.36;
+            bw = kind === 'danchi' ? 22 : (kind === 'midrise' ? 18 : 22);
+            bd = kind === 'danchi' ? 10 : (kind === 'midrise' ? 16 : 20);
+          } else if (isShinjuku) {
             kind = rVal < 0.55 ? 'glass' : (rVal < 0.88 ? 'setback' : 'midrise');
             scale = kind === 'midrise' ? 1.05 + rng() * 0.4 : 0.95 + rng() * 0.55;
             bw = kind === 'glass' ? 24 : 22;
@@ -368,10 +430,10 @@ export function getCityLayout(): CityLayoutData {
             bw = kind === 'glass' ? 22 : (kind === 'setback' ? 22 : 18);
             bd = kind === 'glass' ? 22 : (kind === 'setback' ? 18 : 16);
           } else {
-            kind = rVal < 0.22 ? 'glass' : (rVal < 0.48 ? 'setback' : 'midrise');
+            kind = rVal < 0.22 ? 'glass' : (rVal < 0.48 ? 'setback' : (rVal < 0.65 ? 'danchi' : 'midrise'));
             scale = 0.82 + rng() * 0.42;
-            bw = kind === 'midrise' ? 18 : 22;
-            bd = kind === 'midrise' ? 16 : 20;
+            bw = kind === 'danchi' ? 22 : (kind === 'midrise' ? 18 : 22);
+            bd = kind === 'danchi' ? 10 : (kind === 'midrise' ? 16 : 20);
           }
 
           // Snap rotation to face nearest boulevard
@@ -390,9 +452,14 @@ export function getCityLayout(): CityLayoutData {
           const footScale = Math.min(1.08, Math.max(0.88, scale * 0.85));
           const ew = (rotY === 0 || Math.abs(rotY) > 3 ? bw : bd) * footScale;
           const ed = (rotY === 0 || Math.abs(rotY) > 3 ? bd : bw) * footScale;
-          const hApprox = kind === 'glass' ? 92 * scale : (kind === 'setback' ? 70 * scale : 28 * scale);
+          const hApprox =
+            kind === 'glass' ? 92 * scale :
+            kind === 'setback' ? 70 * scale :
+            kind === 'danchi' ? 29 * scale :
+            kind === 'warehouse' ? 14 * scale :
+            28 * scale;
 
-          buildings.push({ x: cx, z: cz, w: ew, d: ed, rotY, kind, scale, district: isShinjuku ? 'shinjuku' : (isShibuya ? 'shibuya' : 'metro') });
+          buildings.push({ x: cx, z: cz, w: ew, d: ed, rotY, kind, scale, district: isIndustrial ? 'industrial' : (isResidential ? (Math.abs(cx) > 470 || Math.abs(cz) > 470 ? 'outer_tokyo' : 'danchi') : (isShinjuku ? 'shinjuku' : (isShibuya ? 'shibuya' : 'metro'))) });
           colliders.push({
             minX: cx - ew * 0.52,
             maxX: cx + ew * 0.52,
@@ -416,17 +483,23 @@ export function getCityLayout(): CityLayoutData {
 
   // Avenue trees along sidewalks (ginkgo on boulevards, sakura near park & bayfront)
   for (const rc of ROAD_COORDS) {
-    for (let pos = -390; pos <= 390; pos += 44) {
+    for (let pos = -680; pos <= 680; pos += 44) {
       // Keep intersections clear
       if (ROAD_COORDS.some((o) => Math.abs(pos - o) < 34)) continue;
-      // Bayfront Sakura Promenade along Z=420 south edge
+      // Bayfront Sakura Promenade along Z=420 south edge (generous canopy clearance outside tunnel portals!)
       if (rc === 420) {
-        trees.push({ x: pos, z: 441, kind: 'sakura', scale: 1.05 + rng() * 0.35, rotY: rng() * 6.28 });
+        if (!isNearTunnelStructure(pos, 441, 13.0)) {
+          trees.push({ x: pos, z: 441, kind: 'sakura', scale: 1.05 + rng() * 0.35, rotY: rng() * 6.28 });
+        }
       } else {
         const isPark = pos < -40 && rc >= 0;
         const kind = isPark ? 'sakura' : 'ginkgo';
-        trees.push({ x: rc + 18.2, z: pos, kind, scale: 0.88 + rng() * 0.28, rotY: rng() * 6.28 });
-        trees.push({ x: rc - 18.2, z: pos, kind, scale: 0.88 + rng() * 0.28, rotY: rng() * 6.28 });
+        if (!isNearTunnelStructure(rc + 18.2, pos, 11.5)) {
+          trees.push({ x: rc + 18.2, z: pos, kind, scale: 0.88 + rng() * 0.28, rotY: rng() * 6.28 });
+        }
+        if (!isNearTunnelStructure(rc - 18.2, pos, 11.5)) {
+          trees.push({ x: rc - 18.2, z: pos, kind, scale: 0.88 + rng() * 0.28, rotY: rng() * 6.28 });
+        }
       }
     }
   }
@@ -455,7 +528,7 @@ export function getCityLayout(): CityLayoutData {
   ];
 
   // World boundary seawall collider
-  colliders.push({ minX: -500, maxX: 500, minZ: BAY_WATER_Z - 3, maxZ: BAY_WATER_Z + 12, maxY: 6, kind: 'seawall' });
+  colliders.push({ minX: -760, maxX: 760, minZ: BAY_WATER_Z - 3, maxZ: BAY_WATER_Z + 12, maxY: 6, kind: 'seawall' });
 
   // Speed Traps
   const speedTraps: SpeedTrapSpec[] = [
@@ -511,34 +584,52 @@ export function getCityLayout(): CityLayoutData {
         { x: 0, z: 0 }, { x: 140, z: 0 }, { x: 240, z: 0 },
       ],
     },
+    {
+      id: 'tokyo_outer_loop',
+      name: 'TOKYO OUTER RING RUN',
+      jpName: '東京外環高速周回',
+      type: 'circuit',
+      laps: 1,
+      accent: '#f59e0b',
+      description: 'A full-city night run from Shibuya through the new suburbs and around Tokyo Bay.',
+      waypoints: [
+        { x: 0, z: 660 }, { x: 420, z: 660 }, { x: 660, z: 660 },
+        { x: 660, z: 240 }, { x: 660, z: -240 }, { x: 660, z: -660 },
+        { x: 240, z: -660 }, { x: -240, z: -660 }, { x: -660, z: -660 },
+        { x: -660, z: -240 }, { x: -660, z: 240 }, { x: -660, z: 660 },
+        { x: -240, z: 660 }, { x: 0, z: 660 },
+      ],
+    },
   ];
 
   // Traffic lanes (Japanese LEFT-HAND driving offset!)
   const trafficLanes: TrafficLanePath[] = [];
   const laneOff = 4.6;
   // North-South & East-West arterial loops
-  for (const rc of [-240, 0, 240]) {
+  for (const rc of ROAD_COORDS) {
+    const roadEnd = WORLD_HALF - 80;
+    const bayEnd = BAY_WATER_Z - 10;
     // Northbound (x = rc - laneOff, z decreasing)
     trafficLanes.push({
-      points: [{ x: rc - laneOff, z: 410 }, { x: rc - laneOff, z: -410 }],
+      points: [{ x: rc - laneOff, z: bayEnd }, { x: rc - laneOff, z: -roadEnd }],
       closed: false,
       speedLimit: 13.5,
     });
     // Southbound (x = rc + laneOff, z increasing)
     trafficLanes.push({
-      points: [{ x: rc + laneOff, z: -410 }, { x: rc + laneOff, z: 410 }],
+      points: [{ x: rc + laneOff, z: -roadEnd }, { x: rc + laneOff, z: bayEnd }],
       closed: false,
       speedLimit: 13.5,
     });
     // Eastbound (z = rc - laneOff, x increasing)
     trafficLanes.push({
-      points: [{ x: -410, z: rc - laneOff }, { x: 410, z: rc - laneOff }],
+      points: [{ x: -roadEnd, z: rc - laneOff }, { x: roadEnd, z: rc - laneOff }],
       closed: false,
       speedLimit: 13.5,
     });
     // Westbound (z = rc + laneOff, x decreasing)
     trafficLanes.push({
-      points: [{ x: 410, z: rc + laneOff }, { x: -410, z: rc + laneOff }],
+      points: [{ x: roadEnd, z: rc + laneOff }, { x: -roadEnd, z: rc + laneOff }],
       closed: false,
       speedLimit: 13.5,
     });
@@ -579,8 +670,59 @@ export function getCityLayout(): CityLayoutData {
     [{ x: -17, z: -24 }, { x: -17, z: -190 }],
     [{ x: 24, z: 17 }, { x: 190, z: 17 }],
     [{ x: -24, z: -17 }, { x: -190, z: -17 }],
-    // Bayfront promenade stroll
-    [{ x: -180, z: 438 }, { x: 180, z: 438 }],
+    // Bayfront promenade strolls and expanded outer-neighborhood sidewalks
+    [{ x: -320, z: BAY_WATER_Z - 21 }, { x: 320, z: BAY_WATER_Z - 21 }],
+    [{ x: -642, z: -580 }, { x: -642, z: 580 }],
+    [{ x: 642, z: -580 }, { x: 642, z: 580 }],
+    [{ x: -580, z: -642 }, { x: 580, z: -642 }],
+  ];
+
+  // Japanese Concrete Utility Poles lining outer residential & industrial back-streets (with catenary wires!)
+  const utilityPoles: CityLayoutData['utilityPoles'] = [];
+  let gId = 0;
+  for (const rc of [-660, -420, 420, 660]) {
+    for (let z = -680; z <= 680; z += 44) {
+      if (ROAD_COORDS.some((o) => Math.abs(z - o) < 28)) continue;
+      utilityPoles.push({ x: rc + (rc < 0 ? 19.6 : -19.6), z, rotY: 0, groupId: gId });
+    }
+    gId++;
+  }
+  for (const rc of [-660, -420, -240, 420, 660]) {
+    for (let x = -700; x <= 700; x += 46) {
+      if (ROAD_COORDS.some((o) => Math.abs(x - o) < 28)) continue;
+      utilityPoles.push({ x, z: rc + 19.6, rotY: Math.PI * 0.5, groupId: gId });
+    }
+    gId++;
+  }
+
+  // Stacked Shipping Containers & Port Gantry Cranes in Kaiyo Industrial Dock (SW Bayfront!)
+  const containers: CityLayoutData['containers'] = [];
+  const yardBases: Array<[number, number]> = [
+    [-380, 694], [-320, 694], [-210, 694], [-150, 694],
+  ];
+  yardBases.forEach(([yx, yz], bi) => {
+    for (let col = 0; col < 3; col++) {
+      const stacks = (bi + col) % 2 === 0 ? 2 : 1;
+      for (let st = 0; st < stacks; st++) {
+        containers.push({
+          x: yx + col * 13.5,
+          y: 0.16 + st * 2.62,
+          z: yz,
+          rotY: Math.PI * 0.5,
+          texIdx: (bi + col + st) % 3,
+        });
+      }
+    }
+    colliders.push({
+      minX: yx - 6.5, maxX: yx + 33.5,
+      minZ: yz - 1.6, maxZ: yz + 1.6,
+      maxY: 6.0, kind: 'barrier',
+    });
+  });
+
+  const cranes: CityLayoutData['cranes'] = [
+    { x: -350, z: 704, rotY: Math.PI }, // Booms cantilever south (+Z -> over Tokyo Bay!)
+    { x: -200, z: 704, rotY: Math.PI },
   ];
 
   cachedLayout = {
@@ -594,6 +736,9 @@ export function getCityLayout(): CityLayoutData {
     trafficLanes,
     pedestrianLoops,
     gantries,
+    utilityPoles,
+    containers,
+    cranes,
   };
   return cachedLayout;
 }

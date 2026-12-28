@@ -1,5 +1,5 @@
 import React from 'react';
-import { Play, CloudRain, Sunset, Sun, CloudLightning, Car } from 'lucide-react';
+import { Play, CloudRain, Sunset, Sun, CloudLightning, CloudFog, Car } from 'lucide-react';
 import { CAR_SPECS, CarId, WEATHER_PRESETS, WeatherPresetId } from '../game/types';
 import { useGameStore } from '../store/useGameStore';
 import type { GameEngine } from '../game/core/GameEngine';
@@ -9,10 +9,14 @@ interface TitleOverlayProps {
 }
 
 const WEATHER_ICONS: Record<WeatherPresetId, React.ReactNode> = {
-  midnight_rain: <CloudRain className="w-3.5 h-3.5" />,
+  light_rain: <CloudRain className="w-3.5 h-3.5" />,
+  heavy_rain: <CloudRain className="w-3.5 h-3.5" />,
+  drizzle: <CloudRain className="w-3.5 h-3.5" />,
+  thunderstorm: <CloudLightning className="w-3.5 h-3.5" />,
+  fog: <CloudFog className="w-3.5 h-3.5" />,
+  mist: <CloudFog className="w-3.5 h-3.5" />,
   golden_hour: <Sunset className="w-3.5 h-3.5" />,
   clear_day: <Sun className="w-3.5 h-3.5" />,
-  typhoon: <CloudLightning className="w-3.5 h-3.5" />,
 };
 
 export const TitleOverlay: React.FC<TitleOverlayProps> = ({ engineRef }) => {

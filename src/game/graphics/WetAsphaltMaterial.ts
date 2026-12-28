@@ -47,7 +47,8 @@ export function createWetRoadMaterial(
   puddleMap: THREE.Texture,
   repeatX: number,
   repeatY: number,
-  enablePlanarReflector: boolean
+  enablePlanarReflector: boolean,
+  detailOverlayMap?: THREE.Texture
 ): WetRoadSystem {
   const uWetness = uniform(0.94);
   const uRain = uniform(0.65);
@@ -55,7 +56,8 @@ export function createWetRoadMaterial(
 
   let groundReflector: ReturnType<typeof reflector> | null = null;
   if (enablePlanarReflector) {
-    groundReflector = reflector({ resolution: 0.22, bounces: false, generateMipmaps: false });
+    // A little above quarter resolution keeps neon, signs, and skyline edges legible on wet roads.
+    groundReflector = reflector({ resolution: 0.30, bounces: false, generateMipmaps: false });
   }
 
   const mat = new THREE.MeshStandardNodeMaterial();
@@ -80,6 +82,7 @@ export function createWetRoadMaterial(
   const baseColorTex = texture(baseMap, baseUv);
   const puddleTex = texture(puddleMap, puddleUv).r;
   const roughTex = texture(roughMap, baseUv).r;
+  const detailTex = detailOverlayMap ? texture(detailOverlayMap, positionWorld.xz.mul(0.028)) : null;
 
   // Dynamic puddle coverage rises smoothly with wetness (0 in dry daytime!)
   const puddleMask = smoothstep(
@@ -88,9 +91,14 @@ export function createWetRoadMaterial(
     puddleTex
   ).mul(smoothstep(0.18, 0.65, uWetness));
 
+  // Blend subtle bitumen tar patches & micro-cracks to eliminate road uniformity
+  const patchedBase = detailTex
+    ? mix(baseColorTex.rgb, detailTex.rgb, detailTex.a.mul(0.55))
+    : baseColorTex.rgb;
+
   // Porous asphalt darkens realistically when damp/wet!
   const darken = float(1.0).sub(uWetness.mul(0.36)).sub(puddleMask.mul(0.20));
-  const wetAlbedo = baseColorTex.rgb.mul(darken);
+  const wetAlbedo = patchedBase.mul(darken);
 
   // Wet film + mirror puddle roughness (world-space crisp grain, zero stretch!)
   const baseRough = clamp(roughTex.mul(float(1.0).sub(uWetness.mul(0.42))), 0.24, 0.96);
@@ -116,12 +124,12 @@ export function createWetRoadMaterial(
     const ndv = clamp(dot(vec3(0.0, 1.0, 0.0), viewDir), 0.0, 1.0);
     const fresnel = pow(float(1.0).sub(ndv), 3.0).mul(0.84).add(0.16);
     const dist = length(cameraPosition.xz.sub(positionWorld.xz));
-    const distFade = smoothstep(230.0, 32.0, dist);
+    const distFade = smoothstep(300.0, 36.0, dist);
     const wetGate = smoothstep(0.08, 0.5, uWetness);
     const reflMask = clamp(
-      puddleMask.mul(0.92).add(uWetness.mul(0.20)).mul(fresnel).mul(uReflStrength).mul(distFade).mul(wetGate),
+      puddleMask.mul(0.98).add(uWetness.mul(0.24)).mul(fresnel).mul(uReflStrength).mul(distFade).mul(wetGate),
       0.0,
-      0.78
+      0.82
     );
 
     const reflCol = groundReflector.rgb.mul(reflMask);

@@ -1,11 +1,27 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+
+export function loadAdditionalCarModel(modelFile: string): Promise<THREE.Group> {
+  if (modelFile.toLowerCase().endsWith('.fbx')) {
+    const loader = new FBXLoader();
+    return new Promise((resolve, reject) => {
+      loader.load(modelFile, (model) => resolve(model as unknown as THREE.Group), undefined, reject);
+    });
+  }
+
+  const loader = new GLTFLoader();
+  return new Promise((resolve, reject) => {
+    loader.load(modelFile, (model) => resolve(model.scene as unknown as THREE.Group), undefined, reject);
+  });
+}
 
 export interface LoadedTextures {
   asphaltAlbedo: THREE.Texture;
   asphaltNormal: THREE.Texture;
   asphaltRough: THREE.Texture;
   asphaltPuddle: THREE.Texture;
+  asphaltDetailOverlay: THREE.Texture;
   roadBoulevard: THREE.Texture;
   roadExpressway: THREE.Texture;
   scrambleCrosswalk: THREE.Texture;
@@ -42,7 +58,14 @@ export interface LoadedTextures {
   dragonArmorAlbedo: THREE.Texture;
   dragonArmorNormal: THREE.Texture;
   holoAds: THREE.Texture[];
-  facades: Record<'glass' | 'concrete' | 'tile' | 'arcade', {
+  industrialMetalAlbedo: THREE.Texture;
+  industrialMetalNormal: THREE.Texture;
+  industrialMetalRough: THREE.Texture;
+  tunnelWallAlbedo: THREE.Texture;
+  tunnelWallEmissive: THREE.Texture;
+  tunnelWallNormal: THREE.Texture;
+  containers: THREE.Texture[];
+  facades: Record<'glass' | 'concrete' | 'tile' | 'arcade' | 'danchi', {
     albedo: THREE.Texture;
     emissive: THREE.Texture;
     rough: THREE.Texture;
@@ -75,7 +98,7 @@ export async function loadAllGameAssets(
   const texLoader = new THREE.TextureLoader();
   const gltfLoader = new GLTFLoader();
 
-  const totalSteps = 91;
+  const totalSteps = 137; // 47 GLBs + 50 literal textures + 20 facade + 8 signs + 4 screens + 4 storefronts + 4 gantries
   let done = 0;
   const tick = (label: string) => {
     done++;
@@ -113,7 +136,7 @@ export async function loadAllGameAssets(
       );
     });
 
-  const loadFacade = async (name: 'glass' | 'concrete' | 'tile' | 'arcade') => {
+  const loadFacade = async (name: 'glass' | 'concrete' | 'tile' | 'arcade' | 'danchi') => {
     const [albedo, emissive, rough, normal] = await Promise.all([
       loadTex(`facade_${name}_albedo.jpg`, true),
       loadTex(`facade_${name}_emissive.jpg`, true),
@@ -124,7 +147,7 @@ export async function loadAllGameAssets(
   };
 
   const [
-    asphaltAlbedo, asphaltNormal, asphaltRough, asphaltPuddle,
+    asphaltAlbedo, asphaltNormal, asphaltRough, asphaltPuddle, asphaltDetailOverlay,
     roadBoulevard, roadExpressway, scrambleCrosswalk,
     sidewalkAlbedo, sidewalkNormal, sidewalkRough,
     concretePier, concretePierNormal, vendingFront,
@@ -135,20 +158,24 @@ export async function loadAllGameAssets(
     riverBedAlbedo, waterfallFoam,
     cyberPanelAlbedo, cyberPanelEmissive, cyberPanelNormal, cyberPanelRough,
     dragonArmorAlbedo, dragonArmorNormal, holoAds,
-    fGlass, fConc, fTile, fArc,
+    industrialMetalAlbedo, industrialMetalNormal, industrialMetalRough,
+    tunnelWallAlbedo, tunnelWallEmissive, tunnelWallNormal, containers,
+    fGlass, fConc, fTile, fArc, fDanchi,
     signsVert, screensMedia, storefronts, gantries,
     carGtr, carRx, carHyper,
-    tSedan, tTaxi, tKei, tHatch, tTruck,
-    bGlass, bSetback, bMidrise, bFlagship, bSkybridge, bWaterfall,
+    tSedan, tTaxi, tKei, tHatch, tTruck, tShuttle,
+    bGlass, bSetback, bMidrise, bFlagship, bSkybridge, bWaterfall, bDanchi, bWarehouse,
     lTower, lTorii, lGantry,
-    eMountain, eRock,
+    eMountain, eRock, ePole, eTunnel,
     pLamp, pSignal, pVend, pSakura, pGinkgo, pBanyan, pFern, pBamboo, pArchBridge, pToro, pPed, pBench, pLotus, pShelter,
+    pContainer, pCrane, pMaintBot,
     cDragon, cMech, cDrone, cDeer, cCrane, cKoi,
   ] = await Promise.all([
     loadTex('asphalt_albedo.jpg', true),
     loadTex('asphalt_normal.png', false),
     loadTex('asphalt_roughness.jpg', false),
     loadTex('asphalt_puddle.jpg', false),
+    loadTex('asphalt_detail_overlay.png', true),
     loadTex('road_boulevard.jpg', true),
     loadTex('road_expressway.jpg', true),
     loadTex('scramble_crosswalk.png', true, false),
@@ -187,10 +214,22 @@ export async function loadAllGameAssets(
       loadTex('holo_jp_ad_0.png', true, false),
       loadTex('holo_jp_ad_1.png', true, false),
     ]),
+    loadTex('industrial_metal_albedo.jpg', true),
+    loadTex('industrial_metal_normal.png', false),
+    loadTex('industrial_metal_roughness.jpg', false),
+    loadTex('tunnel_wall_albedo.jpg', true, false, false),
+    loadTex('tunnel_wall_emissive.jpg', true, false, false),
+    loadTex('tunnel_wall_normal.png', false, false, false),
+    Promise.all([
+      loadTex('container_0.jpg', true, false, false),
+      loadTex('container_1.jpg', true, false, false),
+      loadTex('container_2.jpg', true, false, false),
+    ]),
     loadFacade('glass'),
     loadFacade('concrete'),
     loadFacade('tile'),
     loadFacade('arcade'),
+    loadFacade('danchi'),
     Promise.all(Array.from({ length: 8 }, (_, i) => loadTex(`sign_vert_${i}.jpg`, true, false))),
     Promise.all(Array.from({ length: 4 }, (_, i) => loadTex(`screen_media_${i}.jpg`, true, true, false))),
     Promise.all(Array.from({ length: 4 }, (_, i) => loadTex(`storefront_${i}.jpg`, true, false))),
@@ -203,17 +242,22 @@ export async function loadAllGameAssets(
     loadGlb('traffic_kei.glb'),
     loadGlb('traffic_hatch.glb'),
     loadGlb('traffic_truck.glb'),
+    loadGlb('vehicle_transit_shuttle.glb'),
     loadGlb('bld_skyscraper_glass.glb'),
     loadGlb('bld_skyscraper_setback.glb'),
     loadGlb('bld_midrise_commercial.glb'),
     loadGlb('bld_corner_flagship.glb'),
     loadGlb('bld_skybridge.glb'),
     loadGlb('bld_waterfall_tower.glb'),
+    loadGlb('bld_residential_danchi.glb'),
+    loadGlb('bld_industrial_warehouse.glb'),
     loadGlb('landmark_tokyo_tower.glb'),
     loadGlb('landmark_torii_gate.glb'),
     loadGlb('landmark_highway_gantry.glb'),
     loadGlb('env_mountain_ridge.glb'),
     loadGlb('env_rock_cluster.glb'),
+    loadGlb('env_utility_pole.glb'),
+    loadGlb('env_tunnel_segment.glb'),
     loadGlb('prop_streetlight.glb'),
     loadGlb('prop_traffic_light.glb'),
     loadGlb('prop_vending_machine.glb'),
@@ -228,6 +272,9 @@ export async function loadAllGameAssets(
     loadGlb('prop_cyber_bench.glb'),
     loadGlb('prop_holo_lotus.glb'),
     loadGlb('prop_bus_shelter.glb'),
+    loadGlb('prop_shipping_container.glb'),
+    loadGlb('prop_crane_gantry.glb'),
+    loadGlb('prop_maintenance_bot.glb'),
     loadGlb('creature_cyber_dragon.glb'),
     loadGlb('robot_mech_walker.glb'),
     loadGlb('robot_drone.glb'),
@@ -238,7 +285,7 @@ export async function loadAllGameAssets(
 
   return {
     textures: {
-      asphaltAlbedo, asphaltNormal, asphaltRough, asphaltPuddle,
+      asphaltAlbedo, asphaltNormal, asphaltRough, asphaltPuddle, asphaltDetailOverlay,
       roadBoulevard, roadExpressway, scrambleCrosswalk,
       sidewalkAlbedo, sidewalkNormal, sidewalkRough,
       concretePier, concretePierNormal, vendingFront,
@@ -249,12 +296,14 @@ export async function loadAllGameAssets(
       riverBedAlbedo, waterfallFoam,
       cyberPanelAlbedo, cyberPanelEmissive, cyberPanelNormal, cyberPanelRough,
       dragonArmorAlbedo, dragonArmorNormal, holoAds,
-      facades: { glass: fGlass, concrete: fConc, tile: fTile, arcade: fArc },
+      industrialMetalAlbedo, industrialMetalNormal, industrialMetalRough,
+      tunnelWallAlbedo, tunnelWallEmissive, tunnelWallNormal, containers,
+      facades: { glass: fGlass, concrete: fConc, tile: fTile, arcade: fArc, danchi: fDanchi },
       signsVert, screensMedia, storefronts, gantries,
     },
     models: {
       cars: { kitsune_gtr: carGtr, akatsuki_rx: carRx, hayabusa_v10: carHyper },
-      traffic: { sedan: tSedan, taxi: tTaxi, kei: tKei, hatch: tHatch, truck: tTruck },
+      traffic: { sedan: tSedan, taxi: tTaxi, kei: tKei, hatch: tHatch, truck: tTruck, shuttle: tShuttle },
       buildings: {
         glass: bGlass,
         setback: bSetback,
@@ -262,9 +311,11 @@ export async function loadAllGameAssets(
         flagship: bFlagship,
         skybridge: bSkybridge,
         waterfall_tower: bWaterfall,
+        danchi: bDanchi,
+        warehouse: bWarehouse,
       },
       landmarks: { tokyo_tower: lTower, torii_gate: lTorii, highway_gantry: lGantry },
-      env: { mountain_ridge: eMountain, rock_cluster: eRock },
+      env: { mountain_ridge: eMountain, rock_cluster: eRock, utility_pole: ePole, tunnel_segment: eTunnel },
       props: {
         streetlight: pLamp,
         traffic_light: pSignal,
@@ -280,6 +331,9 @@ export async function loadAllGameAssets(
         cyber_bench: pBench,
         holo_lotus: pLotus,
         bus_shelter: pShelter,
+        shipping_container: pContainer,
+        crane_gantry: pCrane,
+        maintenance_bot: pMaintBot,
       },
       creatures: {
         cyber_dragon: cDragon,

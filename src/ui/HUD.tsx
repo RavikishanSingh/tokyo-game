@@ -142,6 +142,19 @@ export const HUD: React.FC<HUDProps> = ({ engineRef }) => {
         {/* Top-Right: WebGPU Badge, FPS, Quick Action Pills */}
         <div className="flex flex-col items-end gap-2">
           <div className="flex items-center gap-1.5">
+            {hud.inTunnel && (
+              <div className="hud-glass px-2.5 py-1 rounded-md text-[10px] font-black tracking-wider text-amber-300 border border-amber-400/40">
+                TUNNEL
+              </div>
+            )}
+            {hud.damage > 0.12 && (
+              <div className="hud-glass px-2.5 py-1 rounded-md flex items-center gap-1.5 text-[10px] font-bold text-rose-300 border border-rose-400/40">
+                <span>DMG</span>
+                <div className="w-10 h-1.5 bg-white/15 rounded-full overflow-hidden">
+                  <div className="h-full bg-rose-400" style={{ width: `${Math.round(hud.damage * 100)}%` }} />
+                </div>
+              </div>
+            )}
             <div className="hud-glass px-2.5 py-1 rounded-md flex items-center gap-2 text-[10px] font-bold tracking-wider">
               <span className={`w-1.5 h-1.5 rounded-full ${hud.backend === 'WebGPU' ? 'bg-emerald-400' : 'bg-amber-400'}`} />
               <span>{hud.backend}</span>
@@ -154,7 +167,7 @@ export const HUD: React.FC<HUDProps> = ({ engineRef }) => {
               className="pointer-events-auto hud-glass px-2.5 py-1 rounded-md flex items-center gap-1.5 text-[10px] font-bold hover:bg-white/15 transition"
             >
               <CloudRain className="w-3.5 h-3.5 text-sky-300" />
-              <span className="hidden sm:inline">{weather.label}</span>
+              <span className="hidden sm:inline">{weather.label}{hud.autoWeather ? ' · AUTO' : ''}</span>
             </button>
             <button
               onClick={() => engineRef.current?.togglePause()}

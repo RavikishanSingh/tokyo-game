@@ -240,22 +240,25 @@ export class WeatherFX {
     carPos: THREE.Vector3,
     carVel: THREE.Vector3,
     rainIntensity: number,
-    elapsedTime: number
+    elapsedTime: number,
+    windSpeed = 4.0,
+    carDamage = 0,
+    inTunnel = false
   ) {
     const camPos = camera.position;
     const half = this.rainBox * 0.5;
-    const showRain = rainIntensity > 0.02;
+    const showRain = rainIntensity > 0.02 && !inTunnel;
     this.rainLines.visible = showRain;
     this.splashMesh.visible = showRain;
 
-    // 1. Update velocity-tilted rain streaks
+    // 1. Update wind-slanted, velocity-tilted rain streaks
     if (showRain) {
       const mat = this.rainLines.material as THREE.LineBasicMaterial;
-      mat.opacity = 0.09 + rainIntensity * 0.22;
-      const activeDrops = Math.floor(this.rainCount * Math.min(1, 0.3 + rainIntensity * 0.7));
-      const windX = -3.4 - rainIntensity * 4.5 - carVel.x * 0.16;
-      const windZ = -2.0 - carVel.z * 0.16;
-      const streakLen = 0.50 + rainIntensity * 0.38;
+      mat.opacity = 0.08 + rainIntensity * 0.24;
+      const activeDrops = Math.floor(this.rainCount * Math.min(1, 0.24 + rainIntensity * 0.76));
+      const windX = -windSpeed * 0.68 - carVel.x * 0.16;
+      const windZ = -windSpeed * 0.38 - carVel.z * 0.16;
+      const streakLen = 0.44 + rainIntensity * 0.42;
 
       for (let i = 0; i < this.rainCount; i++) {
         if (i >= activeDrops) {
@@ -377,19 +380,20 @@ export class WeatherFX {
     }
     this.sparkMesh.instanceMatrix.needsUpdate = true;
 
-    // 5. Floating Sakura Petals near Sakura Shrine Park
+    // 5. Floating wind-driven Sakura Petals near Sakura Shrine Park
+    const petalWind = Math.max(0.6, windSpeed * 0.28);
     for (let i = 0; i < this.maxPetals; i++) {
       const pt = this.petals[i];
-      pt.pos.x += Math.sin(elapsedTime * 0.8 + pt.phase) * 1.1 * dt - 0.8 * dt;
-      pt.pos.y -= pt.speed * dt;
-      pt.pos.z += Math.cos(elapsedTime * 0.65 + pt.phase) * 0.9 * dt;
+      pt.pos.x += (Math.sin(elapsedTime * 0.8 + pt.phase) * 1.1 - petalWind * 0.85) * dt;
+      pt.pos.y -= pt.speed * (1.0 + windSpeed * 0.04) * dt;
+      pt.pos.z += (Math.cos(elapsedTime * 0.65 + pt.phase) * 0.9 - petalWind * 0.32) * dt;
       if (pt.pos.y < 0.2) {
         pt.pos.y = 10 + Math.random() * 8;
         pt.pos.x = 60 + Math.random() * 210;
         pt.pos.z = -240 + Math.random() * 210;
       }
-      pt.rot.x += dt * 1.5;
-      pt.rot.y += dt * 2.1;
+      pt.rot.x += dt * (1.5 + windSpeed * 0.14);
+      pt.rot.y += dt * (2.1 + windSpeed * 0.12);
       this.tmpEuler.copy(pt.rot);
       this.tmpQuat.setFromEuler(this.tmpEuler);
       this.tmpScale.set(1, 1, 1);
@@ -397,6 +401,32 @@ export class WeatherFX {
       this.petalMesh.setMatrixAt(i, this.tmpMat);
     }
     this.petalMesh.instanceMatrix.needsUpdate = true;
+
+    // Rain droplet rebound mist off wet car hood/roof in heavy rain!
+    if (showRain && rainIntensity > 0.38 && Math.random() < rainIntensity * 0.35) {
+      this.spawnPuff(
+        new THREE.Vector3(
+          carPos.x + (Math.random() - 0.5) * 1.4,
+          carPos.y + 1.08,
+          carPos.z + (Math.random() - 0.5) * 2.4
+        ),
+        new THREE.Vector3(carVel.x * 0.35 - windSpeed * 0.15, 0.9 + Math.random() * 0.7, carVel.z * 0.35),
+        'spray',
+        0.18,
+        0.55
+      );
+    }
+
+    // Engine damage steam/smoke plume rising from hood when car is heavily damaged!
+    if (carDamage > 0.42 && Math.random() < (carDamage - 0.35) * 0.45) {
+      this.spawnPuff(
+        new THREE.Vector3(carPos.x + (Math.random() - 0.5) * 0.6, carPos.y + 0.95, carPos.z),
+        new THREE.Vector3(carVel.x * 0.18 + (Math.random() - 0.5) * 0.5, 2.2 + Math.random() * 1.2, carVel.z * 0.18),
+        'smoke',
+        0.42,
+        1.95
+      );
+    }
 
     // 6. Slowly fade oldest skidmarks
     for (let i = 0; i < this.maxSkids; i++) {
@@ -408,5 +438,18 @@ export class WeatherFX {
         sk.mesh.visible = false;
       }
     }
+  }
+
+  public dispose() {
+    this.rainGeo.dispose();
+    (this.rainLines.material as THREE.Material).dispose();
+    this.splashMesh.geometry.dispose();
+    (this.splashMesh.material as THREE.Material).dispose();
+    this.puffMesh.geometry.dispose();
+    (this.puffMesh.material as THREE.Material).dispose();
+    this.sparkMesh.geometry.dispose();
+    (this.sparkMesh.material as THREE.Material).dispose();
+    this.petalMesh.geometry.dispose();
+    (this.petalMesh.material as THREE.Material).dispose();
   }
 }

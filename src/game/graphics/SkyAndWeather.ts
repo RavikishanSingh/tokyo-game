@@ -20,7 +20,7 @@ import {
   positionLocal,
   time,
 } from 'three/tsl';
-import { WEATHER_PRESETS, WeatherPresetConfig, WeatherPresetId } from '../types';
+import { WEATHER_ORDER, WEATHER_PRESETS, WeatherPresetConfig, WeatherPresetId } from '../types';
 
 /**
  * WebGPU TSL Volumetric Cloud & Atmospheric Sky Dome.
@@ -44,23 +44,31 @@ export class SkyAndWeather {
   private uCloudLit = uniform(new THREE.Color('#4a5680'));
   private uCloudDark = uniform(new THREE.Color('#0d1224'));
 
-  public currentPresetId: WeatherPresetId = 'midnight_rain';
-  public currentConfig: WeatherPresetConfig = { ...WEATHER_PRESETS.midnight_rain };
-  private targetConfig: WeatherPresetConfig = WEATHER_PRESETS.midnight_rain;
+  public currentPresetId: WeatherPresetId = 'light_rain';
+  public currentConfig: WeatherPresetConfig = { ...WEATHER_PRESETS.light_rain };
+  private targetConfig: WeatherPresetConfig = WEATHER_PRESETS.light_rain;
   private pmremScene: THREE.Scene;
   private envSkyMesh: THREE.Mesh;
-  private lightningTimer = 5.0;
+  private lightningTimer = 4.6;
   public lightningFlash = 0.0;
+  public thunderDelayQueue: number[] = []; // Realistic distance-delayed thunder triggers!
   private lastEnvUpdatePreset: WeatherPresetId | null = null;
+  private envSunElevSnap = 0;
   public sunDirection = new THREE.Vector3(-0.4, 0.5, -0.7).normalize();
 
   // Dynamic values read by renderer/engine/materials
-  public wetness = WEATHER_PRESETS.midnight_rain.wetness;
-  public rainIntensity = WEATHER_PRESETS.midnight_rain.rainIntensity;
-  public neonBoost = WEATHER_PRESETS.midnight_rain.neonBoost;
-  public exposure = WEATHER_PRESETS.midnight_rain.exposure;
-  public bloomStrength = WEATHER_PRESETS.midnight_rain.bloomStrength;
-  public headlightsOn = WEATHER_PRESETS.midnight_rain.headlightsOn;
+  public wetness = WEATHER_PRESETS.light_rain.wetness;
+  public roadWetness = WEATHER_PRESETS.light_rain.wetness; // Asymmetric wet-fast / dry-slow!
+  public rainIntensity = WEATHER_PRESETS.light_rain.rainIntensity;
+  public windSpeed = WEATHER_PRESETS.light_rain.windSpeed;
+  public windGust = 0;
+  public windDir = new THREE.Vector2(-0.86, -0.51).normalize();
+  public autoWeather = false;
+  private autoTimer = 42;
+  public neonBoost = WEATHER_PRESETS.light_rain.neonBoost;
+  public exposure = WEATHER_PRESETS.light_rain.exposure;
+  public bloomStrength = WEATHER_PRESETS.light_rain.bloomStrength;
+  public headlightsOn = WEATHER_PRESETS.light_rain.headlightsOn;
 
   constructor(scene: THREE.Scene) {
     const skyGeo = new THREE.SphereGeometry(980, 48, 32);
@@ -132,13 +140,17 @@ export class SkyAndWeather {
       const starFade = smoothstep(0.06, 0.35, dir.y).mul(uStarVis).mul(float(1.0).sub(uCloudCover.mul(0.72)));
       const stars = vec3(0.88, 0.93, 1.0).mul(starOn).mul(starFade).mul(1.1);
 
-      // Projected volumetric cloud dome (2-sample self-shadowing along sun vector!)
+      // Projected dual-layer volumetric clouds (high wispy cirrus + lower billowing cumulus!)
       const proj = dir.xz.div(max(dir.y.add(0.14), 0.14));
       const drift = vec2(time.mul(0.022), time.mul(0.011));
+      const driftHigh = vec2(time.mul(0.008), time.mul(-0.005));
       const uv0 = proj.mul(1.15).add(drift);
       const d0 = fbmClouds(uv0);
       const threshold = float(0.82).sub(uCloudCover.mul(0.56));
       const density = smoothstep(threshold, threshold.add(0.30), d0);
+
+      // Subtle high-altitude cirrus veil
+      const cirrus = smoothstep(0.54, 0.88, fbmClouds(proj.mul(2.1).add(driftHigh))).mul(0.28);
 
       // Directional self-shadow sample toward sun (gives genuine 3D billow volume!)
       const sunOffset = normalize(uSunDir).xz.mul(0.18);
@@ -152,7 +164,9 @@ export class SkyAndWeather {
         .add(vec3(0.78, 0.86, 1.0).mul(uLightning).mul(float(1.15).sub(density.mul(0.35))));
 
       const cloudFade = smoothstep(0.015, 0.22, dir.y);
-      const finalCol = mix(skyWithSun.add(stars), cloudCol, density.mul(cloudFade).mul(0.92));
+      const cirrusCol = mix(uSkyHorizon, uCloudLit, 0.65);
+      const withCirrus = mix(skyWithSun.add(stars), cirrusCol, cirrus.mul(cloudFade));
+      const finalCol = mix(withCirrus, cloudCol, density.mul(cloudFade).mul(0.92));
 
       return finalCol;
     })();
@@ -192,10 +206,10 @@ export class SkyAndWeather {
     scene.add(this.hemiLight);
 
     // Atmospheric distance fog
-    this.fog = new THREE.FogExp2('#0e162a', 0.0024);
+    this.fog = new THREE.FogExp2('#0e162a', 0.0019);
     scene.fog = this.fog;
 
-    this.applyPresetImmediate('midnight_rain');
+    this.applyPresetImmediate('light_rain');
   }
 
   public setPreset(id: WeatherPresetId) {
@@ -203,41 +217,72 @@ export class SkyAndWeather {
     this.targetConfig = WEATHER_PRESETS[id];
   }
 
+  public setAutoWeather(enabled: boolean) {
+    this.autoWeather = enabled;
+    this.autoTimer = 38;
+  }
+
   public cyclePreset(): WeatherPresetId {
-    const order: WeatherPresetId[] = ['midnight_rain', 'golden_hour', 'clear_day', 'typhoon'];
-    const idx = (order.indexOf(this.currentPresetId) + 1) % order.length;
-    this.setPreset(order[idx]);
-    return order[idx];
+    const idx = (WEATHER_ORDER.indexOf(this.currentPresetId) + 1) % WEATHER_ORDER.length;
+    this.setPreset(WEATHER_ORDER[idx]);
+    return WEATHER_ORDER[idx];
   }
 
   public applyPresetImmediate(id: WeatherPresetId) {
     this.currentPresetId = id;
     this.targetConfig = WEATHER_PRESETS[id];
     this.currentConfig = { ...this.targetConfig };
+    this.roadWetness = this.targetConfig.wetness;
+    this.windSpeed = this.targetConfig.windSpeed;
     this.syncUniforms();
   }
 
-  public update(dt: number, cameraPos: THREE.Vector3, playerPos: THREE.Vector3) {
+  public update(dt: number, cameraPos: THREE.Vector3, playerPos: THREE.Vector3, elapsedTime = 0) {
     // Keep sky dome locked around camera
     this.skyMesh.position.copy(cameraPos);
 
+    // Optional seamless dynamic AUTO weather evolution!
+    if (this.autoWeather) {
+      this.autoTimer -= dt;
+      if (this.autoTimer <= 0) {
+        this.autoTimer = 36 + Math.random() * 24;
+        this.cyclePreset();
+      }
+    }
+
     // Smoothly blend weather parameters
-    const k = Math.min(1, dt * 1.4);
+    const k = Math.min(1, dt * 0.65);
     const c = this.currentConfig;
     const t = this.targetConfig;
     const lerpNum = (a: number, b: number) => a + (b - a) * k;
 
     c.sunElevation = lerpNum(c.sunElevation, t.sunElevation);
     c.sunAzimuth = lerpNum(c.sunAzimuth, t.sunAzimuth);
-    c.wetness = lerpNum(c.wetness, t.wetness);
     c.rainIntensity = lerpNum(c.rainIntensity, t.rainIntensity);
     c.cloudCoverage = lerpNum(c.cloudCoverage, t.cloudCoverage);
+    c.windSpeed = lerpNum(c.windSpeed, t.windSpeed);
     c.fogDensity = lerpNum(c.fogDensity, t.fogDensity);
     c.sunIntensity = lerpNum(c.sunIntensity, t.sunIntensity);
     c.ambientIntensity = lerpNum(c.ambientIntensity, t.ambientIntensity);
     c.neonBoost = lerpNum(c.neonBoost, t.neonBoost);
     c.exposure = lerpNum(c.exposure, t.exposure);
     c.bloomStrength = lerpNum(c.bloomStrength, t.bloomStrength);
+
+    // Asymmetric physically-inspired road wetting/drying!
+    // Rain wets asphalt quickly; clear skies evaporate puddles gradually.
+    if (c.rainIntensity > 0.05) {
+      this.roadWetness = Math.min(1.0, this.roadWetness + dt * (0.045 + c.rainIntensity * 0.16));
+    } else if (this.roadWetness > t.wetness) {
+      this.roadWetness = Math.max(t.wetness, this.roadWetness - dt * 0.022);
+    } else {
+      this.roadWetness = Math.min(t.wetness, this.roadWetness + dt * 0.08);
+    }
+    c.wetness = this.roadWetness;
+
+    // Wind gust harmonic modulation
+    const gust = 0.5 + 0.5 * Math.sin(elapsedTime * 0.55) * Math.sin(elapsedTime * 1.13 + 0.7);
+    this.windGust = gust;
+    this.windSpeed = c.windSpeed * (0.72 + gust * 0.65);
 
     const colLerp = (a: string, b: string) =>
       '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
@@ -248,15 +293,19 @@ export class SkyAndWeather {
     c.headlightsOn = t.headlightsOn;
     c.lightning = t.lightning;
 
-    // Storm lightning flashes
+    // Storm lightning flashes + realistic delayed thunder queue (0.7s..2.8s!)
     if (c.lightning) {
       this.lightningTimer -= dt;
       if (this.lightningTimer <= 0) {
         this.lightningFlash = 1.0;
-        this.lightningTimer = 4.2 + Math.random() * 6.5;
+        this.lightningTimer = 4.5 + Math.random() * 6.5;
+        this.thunderDelayQueue.push(0.75 + Math.random() * 2.1);
       }
     }
     this.lightningFlash = Math.max(0, this.lightningFlash - dt * 3.8);
+    for (let i = this.thunderDelayQueue.length - 1; i >= 0; i--) {
+      this.thunderDelayQueue[i] -= dt;
+    }
 
     this.syncUniforms();
 
@@ -332,8 +381,10 @@ export class SkyAndWeather {
    * so car metallic clearcoat paint, chrome, glass, and wet asphalt reflect the world!
    */
   public updateEnvMapIfNeeded(renderer: THREE.WebGPURenderer, scene: THREE.Scene) {
-    if (this.lastEnvUpdatePreset === this.currentPresetId) return;
+    const elevShift = Math.abs(this.currentConfig.sunElevation - this.envSunElevSnap);
+    if (this.lastEnvUpdatePreset === this.currentPresetId && elevShift < 6.0) return;
     this.lastEnvUpdatePreset = this.currentPresetId;
+    this.envSunElevSnap = this.currentConfig.sunElevation;
 
     const c = this.currentConfig;
     const w = 256;
@@ -343,13 +394,13 @@ export class SkyAndWeather {
     canvas.height = h;
     const ctx = canvas.getContext('2d')!;
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    if (c.id === 'midnight_rain' || c.id === 'typhoon') {
+    if (c.sunElevation < 0) {
       grad.addColorStop(0.0, '#091026');
       grad.addColorStop(0.36, '#1c2a54');
       grad.addColorStop(0.49, '#5e2c6e');
       grad.addColorStop(0.53, '#0e1320');
       grad.addColorStop(1.0, '#06080e');
-    } else if (c.id === 'golden_hour') {
+    } else if (c.id === 'golden_hour' || c.id === 'mist') {
       grad.addColorStop(0.0, '#274070');
       grad.addColorStop(0.35, '#bd6a5c');
       grad.addColorStop(0.50, '#ffbd78');

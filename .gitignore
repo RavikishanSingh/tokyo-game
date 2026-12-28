@@ -23,3 +23,12 @@ npm-debug.log*
 # Python cache
 __pycache__/
 *.pyc
+.rocketride/
+
+# Original model archives are kept locally; the game uses browser-ready assets in public/
+/assets/extracted/
+/*.fbx
+/*.obj
+/*.zip
+/*.rar
+/*.7z

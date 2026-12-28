@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { BAY_WATER_Z, EXPRESSWAY_POINTS, ROAD_COORDS, getCityLayout } from '../game/world/CityLayout';
+import { BAY_WATER_Z, EXPRESSWAY_POINTS, ROAD_COORDS, TUNNEL_ZONES, getCityLayout } from '../game/world/CityLayout';
 import type { GameEngine } from '../game/core/GameEngine';
 
 interface MinimapProps {
@@ -47,19 +47,19 @@ export const Minimap: React.FC<MinimapProps> = ({ engineRef, district, jpDistric
 
       // Tokyo Bay Water
       ctx.fillStyle = 'rgba(14, 52, 98, 0.85)';
-      ctx.fillRect(-700, BAY_WATER_Z, 1400, 600);
+      ctx.fillRect(-900, BAY_WATER_Z, 1800, 700);
 
       // Road grid
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
       ctx.lineWidth = 22;
       for (const rc of ROAD_COORDS) {
         ctx.beginPath();
-        ctx.moveTo(rc, -450);
+        ctx.moveTo(rc, -790);
         ctx.lineTo(rc, BAY_WATER_Z - 6);
         ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(-450, rc);
-        ctx.lineTo(450, rc);
+        ctx.moveTo(-790, rc);
+        ctx.lineTo(790, rc);
         ctx.stroke();
       }
 
@@ -77,6 +77,17 @@ export const Minimap: React.FC<MinimapProps> = ({ engineRef, district, jpDistric
       // Sakura Shrine Park tint
       ctx.fillStyle = 'rgba(244, 114, 182, 0.25)';
       ctx.fillRect(26, -214, 188, 188);
+
+      // Kaiyo Industrial Dock tint (SW bayfront)
+      ctx.fillStyle = 'rgba(234, 179, 8, 0.16)';
+      ctx.fillRect(-410, 260, 290, 182);
+
+      // Acoustic Tunnel stretches
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.42)';
+      for (const tz of TUNNEL_ZONES) {
+        if (tz.axis === 'ew') ctx.fillRect(tz.cx - tz.length * 0.5, tz.cz - tz.halfW, tz.length, tz.halfW * 2);
+        else ctx.fillRect(tz.cx - tz.halfW, tz.cz - tz.length * 0.5, tz.halfW * 2, tz.length);
+      }
 
       // Active Race GPS line
       if (s.activeEvent) {

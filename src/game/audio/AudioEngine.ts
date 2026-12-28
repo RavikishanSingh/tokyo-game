@@ -22,6 +22,12 @@ export class AudioEngine {
   private tireGain: GainNode | null = null;
   private tireFilter: BiquadFilterNode | null = null;
   private rainGain: GainNode | null = null;
+  private roofRainGain: GainNode | null = null;
+  private windGain: GainNode | null = null;
+  private waterGain: GainNode | null = null;
+  private dragonGain: GainNode | null = null;
+  private cityGain: GainNode | null = null;
+  private masterFilter: BiquadFilterNode | null = null;
   private nitroGain: GainNode | null = null;
   private muted = false;
   private started = false;
@@ -39,13 +45,17 @@ export class AudioEngine {
       this.ctx = new AC();
       const ctx = this.ctx;
 
-      // Master bus with gentle limiter
+      // Master bus with gentle limiter + interior/exterior low-pass muffling filter
       const comp = ctx.createDynamicsCompressor();
       comp.threshold.value = -8;
       comp.ratio.value = 4;
+      this.masterFilter = ctx.createBiquadFilter();
+      this.masterFilter.type = 'lowpass';
+      this.masterFilter.frequency.value = 18000;
       this.master = ctx.createGain();
       this.master.gain.value = this.muted ? 0 : 0.42;
-      this.master.connect(comp);
+      this.master.connect(this.masterFilter);
+      this.masterFilter.connect(comp);
       comp.connect(ctx.destination);
 
       // Shared white/pink noise buffer
@@ -122,6 +132,67 @@ export class AudioEngine {
       rainSrc.connect(rainFilter).connect(this.rainGain).connect(this.master);
       rainSrc.start();
 
+      // Metallic rain-on-car-roof high patter layer
+      const roofSrc = ctx.createBufferSource();
+      roofSrc.buffer = this.noiseBuffer;
+      roofSrc.loop = true;
+      const roofFilter = ctx.createBiquadFilter();
+      roofFilter.type = 'bandpass';
+      roofFilter.frequency.value = 3400;
+      roofFilter.Q.value = 1.6;
+      this.roofRainGain = ctx.createGain();
+      this.roofRainGain.gain.value = 0;
+      roofSrc.connect(roofFilter).connect(this.roofRainGain).connect(this.master);
+      roofSrc.start();
+
+      // Dynamic wind rush (speed + storm gusts)
+      const windSrc = ctx.createBufferSource();
+      windSrc.buffer = this.noiseBuffer;
+      windSrc.loop = true;
+      const windFilter = ctx.createBiquadFilter();
+      windFilter.type = 'lowpass';
+      windFilter.frequency.value = 520;
+      this.windGain = ctx.createGain();
+      this.windGain.gain.value = 0.0;
+      windSrc.connect(windFilter).connect(this.windGain).connect(this.master);
+      windSrc.start();
+
+      // Spatialized waterfall / river roar bed
+      const wfSrc = ctx.createBufferSource();
+      wfSrc.buffer = this.noiseBuffer;
+      wfSrc.loop = true;
+      const wfFilter = ctx.createBiquadFilter();
+      wfFilter.type = 'lowpass';
+      wfFilter.frequency.value = 340;
+      this.waterGain = ctx.createGain();
+      this.waterGain.gain.value = 0.0;
+      wfSrc.connect(wfFilter).connect(this.waterGain).connect(this.master);
+      wfSrc.start();
+
+      // Futuristic city ambient synth hum + distant Shibuya murmur
+      const cityOsc = ctx.createOscillator();
+      cityOsc.type = 'sine';
+      cityOsc.frequency.value = 58;
+      const cityF = ctx.createBiquadFilter();
+      cityF.type = 'lowpass';
+      cityF.frequency.value = 160;
+      this.cityGain = ctx.createGain();
+      this.cityGain.gain.value = 0.03;
+      cityOsc.connect(cityF).connect(this.cityGain).connect(this.master);
+      cityOsc.start();
+
+      // Colossal robotic dragon servo/turbine low drone (distance-mixed!)
+      const drOsc = ctx.createOscillator();
+      drOsc.type = 'sawtooth';
+      drOsc.frequency.value = 42;
+      const drF = ctx.createBiquadFilter();
+      drF.type = 'lowpass';
+      drF.frequency.value = 135;
+      this.dragonGain = ctx.createGain();
+      this.dragonGain.gain.value = 0;
+      drOsc.connect(drF).connect(this.dragonGain).connect(this.master);
+      drOsc.start();
+
       // Nitro jet surge loop
       const nSrc = ctx.createBufferSource();
       nSrc.buffer = this.noiseBuffer;
@@ -160,7 +231,15 @@ export class AudioEngine {
     wetness: number,
     rainIntensity: number,
     nitroActive: boolean,
-    speedKmh: number
+    speedKmh: number,
+    spatial?: {
+      windSpeed: number;
+      waterfallDist: number;
+      dragonDist: number;
+      shibuyaDist: number;
+      interiorMode: boolean;
+      inTunnel: boolean;
+    }
   ) {
     if (!this.started || !this.ctx || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime;
@@ -177,8 +256,13 @@ export class AudioEngine {
     this.engOsc2?.frequency.setTargetAtTime(baseHz * mult2, t, 0.03);
     this.engSub?.frequency.setTargetAtTime(baseHz * 0.5, t, 0.03);
 
-    this.engFilter?.frequency.setTargetAtTime(280 + normRpm * 1600 + throttle * 950, t, 0.04);
-    this.engGain?.gain.setTargetAtTime(0.08 + throttle * 0.14 + normRpm * 0.09, t, 0.04);
+    const tunnelBoost = spatial?.inTunnel ? 1.38 : 1.0;
+    this.engFilter?.frequency.setTargetAtTime((280 + normRpm * 1600 + throttle * 950) * (spatial?.inTunnel ? 0.85 : 1.0), t, 0.04);
+    this.engGain?.gain.setTargetAtTime((0.08 + throttle * 0.14 + normRpm * 0.09) * tunnelBoost, t, 0.04);
+
+    // Interior/hood muffling low-pass filter vs crisp exterior
+    const cutoff = spatial?.interiorMode ? 3200 : (spatial?.inTunnel ? 6800 : 18000);
+    this.masterFilter?.frequency.setTargetAtTime(cutoff, t, 0.12);
 
     // Turbo spool whine
     const hasTurbo = spec.engineType === 'twinturbo_i6' || spec.engineType === 'rotary';
@@ -191,8 +275,23 @@ export class AudioEngine {
     this.tireFilter!.Q.value = wetness > 0.55 ? 0.9 : 5.2;
     this.tireGain?.gain.setTargetAtTime(screechAmt * 0.22 + (wetness * Math.min(1, speedKmh / 140) * 0.06), t, 0.05);
 
-    // Rain ambience
-    this.rainGain?.gain.setTargetAtTime(rainIntensity * 0.18, t, 0.15);
+    // Rain ambience (muted automatically inside tunnel!)
+    const rainMul = spatial?.inTunnel ? 0.12 : 1.0;
+    this.rainGain?.gain.setTargetAtTime(rainIntensity * 0.16 * rainMul, t, 0.15);
+    this.roofRainGain?.gain.setTargetAtTime(rainIntensity * (spatial?.interiorMode ? 0.11 : 0.045) * rainMul, t, 0.14);
+
+    // Spatial environmental layers
+    const windAmt = Math.min(0.14, ((spatial?.windSpeed ?? 3) * 0.004 + (speedKmh / 300) * 0.095));
+    this.windGain?.gain.setTargetAtTime(windAmt, t, 0.12);
+
+    const wfAmt = Math.max(0, 1.0 - (spatial?.waterfallDist ?? 500) / 210) * 0.18;
+    this.waterGain?.gain.setTargetAtTime(wfAmt, t, 0.18);
+
+    const drAmt = Math.max(0, 1.0 - (spatial?.dragonDist ?? 500) / 220) * 0.075;
+    this.dragonGain?.gain.setTargetAtTime(drAmt, t, 0.2);
+
+    const cityAmt = 0.018 + Math.max(0, 1.0 - (spatial?.shibuyaDist ?? 500) / 260) * 0.032;
+    this.cityGain?.gain.setTargetAtTime(cityAmt, t, 0.25);
 
     // Nitro jet
     this.nitroGain?.gain.setTargetAtTime(nitroActive ? 0.18 : 0, t, 0.05);

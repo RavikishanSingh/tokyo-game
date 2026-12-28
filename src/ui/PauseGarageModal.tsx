@@ -181,6 +181,8 @@ export const PauseGarageModal: React.FC<PauseGarageModalProps> = ({ engineRef })
                   ['sakura', 'Sakura Park'],
                   ['bayfront', 'Bayfront'],
                   ['expressway', 'Expressway C1'],
+                  ['industrial', 'Industrial Dock'],
+                  ['tunnel', 'Bay Tunnel'],
                 ] as const).map(([key, label]) => (
                   <button
                     key={key}
@@ -191,17 +193,35 @@ export const PauseGarageModal: React.FC<PauseGarageModalProps> = ({ engineRef })
                   </button>
                 ))}
               </div>
+              {hud.damage > 0.05 && (
+                <button
+                  onClick={() => engineRef.current?.repairCar()}
+                  className="mt-2 w-full py-1.5 px-3 rounded-lg text-[10px] font-black tracking-wider bg-rose-500/25 hover:bg-rose-500/45 border border-rose-400/50 text-rose-200 transition"
+                >
+                  REPAIR VEHICLE ({Math.round(hud.damage * 100)}% DAMAGE)
+                </button>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <div className="text-[11px] font-black tracking-[0.2em] text-white/60 mb-2">WEATHER & TIME</div>
+                <div className="flex items-center justify-between mb-2">
+                  <div className="text-[11px] font-black tracking-[0.2em] text-white/60">WEATHER</div>
+                  <button
+                    onClick={() => engineRef.current?.setAutoWeather(!hud.autoWeather)}
+                    className={`px-2 py-0.5 rounded text-[9px] font-black border transition ${
+                      hud.autoWeather ? 'bg-sky-400 text-slate-950 border-sky-300' : 'bg-white/5 text-white/60 border-white/15'
+                    }`}
+                  >
+                    AUTO
+                  </button>
+                </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {(Object.keys(WEATHER_PRESETS) as WeatherPresetId[]).map((wid) => (
                     <button
                       key={wid}
                       onClick={() => engineRef.current?.setWeather(wid)}
-                      className={`py-1.5 px-2 rounded-lg text-[10px] font-bold border transition ${
+                      className={`py-1 px-1.5 rounded-lg text-[9px] font-bold border transition ${
                         hud.weatherId === wid ? 'bg-white text-slate-950 border-white' : 'bg-white/5 border-white/10 hover:bg-white/15'
                       }`}
                     >

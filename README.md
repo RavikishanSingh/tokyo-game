@@ -1,38 +1,36 @@
-# SHUTO // HORIZON — Verdant Cyberpunk Tokyo
+# SHUTO // HORIZON — Tokyo Open World Racer
 
-An open-world racing game built from scratch with **Blender 5.3**, **Three.js 0.170**, **WebGPU** (with automatic WebGL2 fallback), **TypeScript**, **React**, and **Tailwind CSS** — zero external assets.
+This folder contains a local replica of the `game 2` project, merged with the car assets supplied for this game. It runs in the browser with React, Three.js, WebGPU and an automatic WebGL2 fallback.
 
-## Features
-- **Custom Blender 5.3.1 Asset Pipeline** (`tools/blender/`): 39 exported `.glb` models including 3 sculpted sports cars (*Kitsune GT-R*, *Akatsuki RX-7*, *Hayabusa V10*), 5 curved traffic vehicles, cyberpunk-nature megastructures, sky-bridges, volcanic karst mountains, Torii gates, Tokyo Tower, street furniture, articulated robotic dragons, autonomous mech walkers, hover drones, techwear citizens, sika deer, cranes, and koi fish.
-- **Procedural PBR Textures & Signage** (`tools/generate_textures.py`, `tools/generate_cyber_textures.py`): 79 generated textures including asphalt/puddle maps, daylight-clean building facades + emissive maps, Japanese neon signage, giant curved media screens, highway gantries, alpha-tested sakura/ginkgo/banyan/fern foliage cards, hanging vine curtains, 1024px volcanic basalt rock, and cyber armor panels.
-- **WebGPU TSL Rendering**: Volumetric FBM clouds, Rayleigh/Mie sky dome, wet asphalt with Fresnel-gated real-time planar reflections and raindrop ripples, translucent TSL waterfalls, open emerald koi river, selective HDR bloom, and 4 weather/time presets (*Midnight Rain*, *Golden Hour*, *Tokyo Morning*, *Typhoon Storm*).
-- **Physics, Audio & AI**: 120 Hz fixed-timestep vehicle physics with suspension pitch/roll/heave, wet-coupled drifting, nitro boost, manual/automatic gearbox, procedural Web Audio engine synthesis, left-hand Tokyo traffic obeying signals, animated crowds with dynamic rain umbrellas, and 3 racing/drift events against AI rivals.
+## Game
 
-## Commands
+- Open Tokyo driving world with Shibuya, the bayfront, traffic, weather, races, drift scoring, garage and camera options.
+- The original garage cars remain available: Kitsune GT-R, Akatsuki RX-7 and Hayabusa V10.
+- Six additional cars load when selected: Street Spec, Nissan GT-R Nismo, Porsche 911 GT3, Corvette C7, Mustang GT and Audi R8.
+- The user supplied ZIP and RAR contents are extracted under `assets/extracted/`. Browser ready car models are in `public/assets/models/`.
+
+## Run
+
 ```bash
 npm install
-npm run dev       # Start dev server
-npm run build     # Typecheck + production build
-npm run preview   # Preview production build
+npm run dev
 ```
 
-### Regenerate Assets (Optional)
+Create a production build with:
+
 ```bash
-python tools/generate_textures.py
-python tools/generate_cyber_textures.py
-blender --background --python tools/blender/build_vehicles_aaa.py
-blender --background --python tools/blender/build_world_aaa.py
-blender --background --python tools/blender/build_creatures_aaa.py
+npm run build
+npm run preview
 ```
 
 ## Controls
-- `W/A/S/D` or Arrow Keys — Drive & steer
-- `SPACE` — Handbrake drift
-- `SHIFT` — Nitro boost
-- `C` — Cycle camera (`chase_near` / `chase_far` / `hood` / `orbit`)
-- `T` — Cycle weather preset
-- `H` — Toggle headlights
-- `M` / `Q` / `E` — Manual transmission & shift
-- `F` — Horn
-- `R` — Reset to road
-- `ESC` — Garage, paint, fast travel, races & graphics settings
+
+- `W/A/S/D` or arrow keys to drive and steer
+- `SPACE` for handbrake drift; `SHIFT` for nitro
+- `C` to cycle the chase, hood and orbit cameras
+- `T` to cycle weather; `H` for headlights
+- `M`, `Q` and `E` for transmission controls
+- `F` for horn; `R` to reset to the road
+- `ESC` to open the garage and settings
+
+The Blender conversion helper is `tools/convert_models.py`. Source FBX, OBJ, ZIP and RAR files remain in the project root and the extracted archive copies remain in `assets/extracted/`.

@@ -6,6 +6,7 @@ import {
   mix,
   sin,
   cos,
+  positionLocal,
   positionWorld,
   time,
   cameraPosition,
@@ -13,6 +14,7 @@ import {
   dot,
   pow,
   clamp,
+  uniform,
 } from 'three/tsl';
 import { GameAssets } from './AssetLoader';
 import {
@@ -24,7 +26,9 @@ import {
   ROAD_COORDS,
   ROAD_HALF_WIDTH,
   SIDEWALK_WIDTH,
+  TUNNEL_ZONES,
   getCityLayout,
+  isNearTunnelStructure,
 } from './CityLayout';
 import { WetRoadSystem, createWetRoadMaterial } from '../graphics/WetAsphaltMaterial';
 import { WaterfallSpec } from '../graphics/WaterAndNatureFX';
@@ -47,7 +51,7 @@ export interface BuiltCity {
   eventBeacons: Array<{ id: string; group: THREE.Group; ring: THREE.Mesh }>;
   waterfalls: WaterfallSpec[];
   checkpointGroup: THREE.Group;
-  updateDynamic(elapsed: number, neonBoost: number, wetness: number, rainIntensity: number): void;
+  updateDynamic(elapsed: number, neonBoost: number, wetness: number, rainIntensity: number, windSpeed?: number): void;
   setPlanarReflections(enabled: boolean): void;
 }
 
@@ -81,13 +85,14 @@ export function buildCity(
     tex.asphaltPuddle,
     46,
     46,
-    enablePlanarReflector
+    enablePlanarReflector,
+    tex.asphaltDetailOverlay
   );
   wetRoadSystems.push(wetGround);
-  const groundGeo = new THREE.PlaneGeometry(1180, 1020);
+  const groundGeo = new THREE.PlaneGeometry(1660, 1550);
   const groundMesh = new THREE.Mesh(groundGeo, wetGround.material);
   groundMesh.rotation.x = -Math.PI / 2;
-  groundMesh.position.set(0, 0, -54); // Ends cleanly at seawall BAY_WATER_Z
+  groundMesh.position.set(0, 0, -55); // Expanded land ends at the outer Tokyo Bay seawall
   groundMesh.receiveShadow = true;
   if (wetGround.groundReflector) {
     // Attach reflector target to horizontal road mesh (rotated -PI/2 X => local +Z points UP +Y!)
@@ -97,7 +102,7 @@ export function buildCity(
 
   // Far dark distant ground apron so horizon never drops off into void
   const apronMat = new THREE.MeshStandardMaterial({ color: 0x0b101d, roughness: 0.9 });
-  const apron = new THREE.Mesh(new THREE.PlaneGeometry(2400, 1800), apronMat);
+  const apron = new THREE.Mesh(new THREE.PlaneGeometry(2800, 2200), apronMat);
   apron.rotation.x = -Math.PI / 2;
   apron.position.set(0, -0.35, -600);
   group.add(apron);
@@ -130,16 +135,18 @@ export function buildCity(
   };
 
   const nsRoadMat = createRoadStripMat(tex.roadBoulevard);
+  const roadSpan = BAY_WATER_Z * 2 + 110;
+  const roadRepeat = roadSpan / 28;
   for (const rc of ROAD_COORDS) {
-    // North-South arterial strip (892m length => ~32 repeats of 28m road markings)
-    const nsMesh = new THREE.Mesh(makeScaledPlane(ROAD_HALF_WIDTH * 2, 892, 1, 32), nsRoadMat);
+    // Outer Tokyo boulevards run from the mountain edge to the new bayfront.
+    const nsMesh = new THREE.Mesh(makeScaledPlane(ROAD_HALF_WIDTH * 2, roadSpan, 1, roadRepeat), nsRoadMat);
     nsMesh.rotation.x = -Math.PI / 2;
-    nsMesh.position.set(rc, 0.015, 0);
+    nsMesh.position.set(rc, 0.015, -55);
     nsMesh.receiveShadow = true;
     group.add(nsMesh);
 
     // East-West arterial strip (swapped orientation cleanly via YXZ Euler!)
-    const ewMesh = new THREE.Mesh(makeScaledPlane(ROAD_HALF_WIDTH * 2, 892, 1, 32), nsRoadMat);
+    const ewMesh = new THREE.Mesh(makeScaledPlane(ROAD_HALF_WIDTH * 2, roadSpan, 1, roadRepeat), nsRoadMat);
     ewMesh.rotation.order = 'YXZ';
     ewMesh.rotation.x = -Math.PI / 2;
     ewMesh.rotation.y = Math.PI / 2;
@@ -188,7 +195,7 @@ export function buildCity(
   tex.sidewalkNormal.repeat.set(14, 14);
   tex.sidewalkRough.repeat.set(14, 14);
 
-  const intervals: Array<[number, number]> = [[-420, -240], [-240, 0], [0, 240], [240, 420]];
+  const intervals: Array<[number, number]> = ROAD_COORDS.slice(0, -1).map((start, i) => [start, ROAD_COORDS[i + 1]]);
   tex.grassMossAlbedo.repeat.set(16, 16);
   tex.grassMossNormal.repeat.set(16, 16);
   const parkGrassMat = new THREE.MeshStandardMaterial({
@@ -252,13 +259,19 @@ export function buildCity(
     }
   }
 
+  // Continuous stone-and-concrete boardwalk between the last boulevard and the shore.
+  const boardwalk = new THREE.Mesh(new THREE.BoxGeometry(1520, 0.16, 32), swMat);
+  boardwalk.position.set(0, 0.08, BAY_WATER_Z - 24);
+  boardwalk.receiveShadow = true;
+  group.add(boardwalk);
+
   // Waterfront Bayfront Seawall Promenade + Railing
   const seawallMat = new THREE.MeshStandardMaterial({
     map: tex.concretePier,
     normalMap: tex.concretePierNormal,
     roughness: 0.72,
   });
-  const seawall = new THREE.Mesh(new THREE.BoxGeometry(1080, 4.2, 10), seawallMat);
+  const seawall = new THREE.Mesh(new THREE.BoxGeometry(1520, 4.2, 10), seawallMat);
   seawall.position.set(0, -1.7, BAY_WATER_Z - 4);
   seawall.receiveShadow = true;
   group.add(seawall);
@@ -280,7 +293,7 @@ export function buildCity(
     const reflCol = vec3(0.12, 0.18, 0.34).add(vec3(0.16, 0.06, 0.18).mul(clamp(ripple.add(0.5), 0.0, 1.0)));
     return mix(deepCol, reflCol, fresnel.mul(0.85).add(0.15));
   })();
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 900), waterMat);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(2800, 900), waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.set(0, -2.1, BAY_WATER_Z + 448);
   group.add(water);
@@ -308,7 +321,7 @@ export function buildCity(
   // -------------------------------------------------------------------------
   // 5. Building PBR Materials (Applying our procedural Japanese Facade Sets!)
   // -------------------------------------------------------------------------
-  const makeFacadeMat = (name: 'glass' | 'concrete' | 'tile' | 'arcade', baseEmissive: number, metal: number) => {
+  const makeFacadeMat = (name: 'glass' | 'concrete' | 'tile' | 'arcade' | 'danchi', baseEmissive: number, metal: number) => {
     const f = tex.facades[name];
     const mat = new THREE.MeshStandardMaterial({
       map: f.albedo,
@@ -319,7 +332,7 @@ export function buildCity(
       normalMap: f.normal,
       normalScale: new THREE.Vector2(0.8, 0.8),
       metalness: metal,
-      roughness: name === 'glass' ? 0.35 : 0.72,
+      roughness: name === 'glass' ? 0.35 : (name === 'danchi' ? 0.86 : 0.72),
     });
     emissiveMaterials.push({ mat, baseIntensity: baseEmissive });
     return mat;
@@ -329,6 +342,30 @@ export function buildCity(
   const facConcMat = makeFacadeMat('concrete', 0.92, 0.14);
   const facTileMat = makeFacadeMat('tile', 1.05, 0.16);
   const facArcMat = makeFacadeMat('arcade', 1.25, 0.3);
+  const facDanchiMat = makeFacadeMat('danchi', 0.78, 0.06);
+
+  const indMetalMat = new THREE.MeshStandardMaterial({
+    map: tex.industrialMetalAlbedo,
+    normalMap: tex.industrialMetalNormal,
+    roughnessMap: tex.industrialMetalRough,
+    metalness: 0.58,
+    roughness: 0.58,
+  });
+
+  const tunnelWallMat = new THREE.MeshStandardMaterial({
+    map: tex.tunnelWallAlbedo,
+    emissiveMap: tex.tunnelWallEmissive,
+    emissive: new THREE.Color('#ffffff'),
+    emissiveIntensity: 1.0,
+    normalMap: tex.tunnelWallNormal,
+    roughness: 0.74,
+  });
+
+  const containerMats = tex.containers.map((ct) => new THREE.MeshStandardMaterial({
+    map: ct,
+    metalness: 0.42,
+    roughness: 0.62,
+  }));
   const beaconMat = new THREE.MeshStandardMaterial({
     color: 0xff2222,
     emissive: new THREE.Color('#ff2211'),
@@ -414,39 +451,34 @@ export function buildCity(
     roughness: 0.92,
   });
 
-  const leafSakuraMat = new THREE.MeshStandardMaterial({
-    map: tex.leafSakuraCard,
-    alphaTest: 0.36,
-    side: THREE.DoubleSide,
-    roughness: 0.65,
-  });
-  const leafGinkgoMat = new THREE.MeshStandardMaterial({
-    map: tex.leafGinkgoCard,
-    alphaTest: 0.36,
-    side: THREE.DoubleSide,
-    roughness: 0.65,
-  });
-  const leafLushMat = new THREE.MeshStandardMaterial({
-    map: tex.leafLushCard,
-    alphaTest: 0.36,
-    side: THREE.DoubleSide,
-    roughness: 0.68,
-  });
-  const leafFernMat = new THREE.MeshStandardMaterial({
-    map: tex.leafFernCard,
-    alphaTest: 0.36,
-    side: THREE.DoubleSide,
-    roughness: 0.70,
-  });
-  const vineMat = new THREE.MeshStandardMaterial({
-    map: tex.vineCurtain,
-    alphaTest: 0.35,
-    side: THREE.DoubleSide,
-    roughness: 0.72,
-    emissive: new THREE.Color('#0c4a3e'),
-    emissiveIntensity: 0.35,
-  });
-  emissiveMaterials.push({ mat: vineMat, baseIntensity: 0.35 });
+  // Shared GPU Wind-Strength uniform driving organic TSL vertex sway on all foliage & vines!
+  const uWindStrength = uniform(0.35);
+  const makeWindFoliageMat = (map: THREE.Texture, rough: number, amp: number, emissiveHex?: string) => {
+    const mat = new THREE.MeshStandardNodeMaterial({
+      map,
+      alphaTest: 0.36,
+      side: THREE.DoubleSide,
+      roughness: rough,
+    });
+    if (emissiveHex) {
+      mat.emissive = new THREE.Color(emissiveHex);
+      mat.emissiveIntensity = 0.28;
+    }
+    const heightWeight = clamp(positionLocal.y.mul(0.28), 0.0, 1.0);
+    const swayX = sin(time.mul(1.85).add(positionWorld.x.mul(0.18)).add(positionWorld.z.mul(0.11)))
+      .mul(heightWeight).mul(uWindStrength).mul(amp);
+    const swayZ = cos(time.mul(1.42).add(positionWorld.z.mul(0.21)))
+      .mul(heightWeight).mul(uWindStrength).mul(amp * 0.65);
+    mat.positionNode = positionLocal.add(vec3(swayX, float(0.0), swayZ));
+    return mat;
+  };
+
+  const leafSakuraMat = makeWindFoliageMat(tex.leafSakuraCard, 0.65, 0.26);
+  const leafGinkgoMat = makeWindFoliageMat(tex.leafGinkgoCard, 0.65, 0.24);
+  const leafLushMat = makeWindFoliageMat(tex.leafLushCard, 0.68, 0.26);
+  const leafFernMat = makeWindFoliageMat(tex.leafFernCard, 0.70, 0.18);
+  const vineMat = makeWindFoliageMat(tex.vineCurtain, 0.72, 0.34, '#0c4a3e');
+  emissiveMaterials.push({ mat: vineMat as unknown as THREE.MeshStandardMaterial, baseIntensity: 0.28 });
 
   const waterfalls: WaterfallSpec[] = [];
 
@@ -461,6 +493,8 @@ export function buildCity(
       else if (mn.includes('facade_concrete')) mesh.material = facConcMat;
       else if (mn.includes('facade_tile')) mesh.material = facTileMat;
       else if (mn.includes('facade_arcade')) mesh.material = facArcMat;
+      else if (mn.includes('facade_danchi')) mesh.material = facDanchiMat;
+      else if (mn.includes('industrial_metal')) mesh.material = indMetalMat;
       else if (mn.includes('cyber_metal')) mesh.material = cyberMetalMat;
       else if (mn.includes('moss_rock')) mesh.material = mossRockMat;
       else if (mn.includes('terrace_moss')) mesh.material = terraceMossMat;
@@ -492,7 +526,7 @@ export function buildCity(
     assignBuildingMats(clone, b.kind === 'flagship' ? flagshipCount++ : idx);
     group.add(clone);
 
-    const isCore = Math.hypot(b.x, b.z) < 290;
+    const isCore = Math.hypot(b.x, b.z) < 290 && b.kind !== 'danchi' && b.kind !== 'warehouse';
     // Attach projecting vertical glowing Japanese neon signs along central avenues!
     if (isCore && (b.kind === 'midrise' || b.kind === 'setback' || b.kind === 'flagship')) {
       const fwd = new THREE.Vector3(Math.sin(b.rotY), 0, Math.cos(b.rotY));
@@ -595,6 +629,7 @@ export function buildCity(
   const deckUvs: number[] = [];
   const deckIdx: number[] = [];
   const sideVerts: number[] = [];
+  const sideUvs: number[] = [];
   const sideIdx: number[] = [];
 
   for (let i = 0; i <= nPts; i++) {
@@ -619,6 +654,8 @@ export function buildCity(
       p.x + nx * (hw + 0.5), EXPRESSWAY_Y - 1.35, p.z + nz * (hw + 0.5),
       p.x + nx * (hw + 0.5), EXPRESSWAY_Y + 1.05, p.z + nz * (hw + 0.5)
     );
+    const vLen = i * 0.8;
+    sideUvs.push(0, vLen, 0.25, vLen, 0.75, vLen, 1.0, vLen);
   }
   for (let i = 0; i < nPts; i++) {
     const a = i * 2;
@@ -643,6 +680,7 @@ export function buildCity(
 
   const sideGeo = new THREE.BufferGeometry();
   sideGeo.setAttribute('position', new THREE.Float32BufferAttribute(sideVerts, 3));
+  sideGeo.setAttribute('uv', new THREE.Float32BufferAttribute(sideUvs, 2));
   sideGeo.setIndex(sideIdx);
   sideGeo.computeVertexNormals();
   const sideMesh = new THREE.Mesh(sideGeo, expConcMat);
@@ -781,12 +819,14 @@ export function buildCity(
 
   const lampTransforms: THREE.Matrix4[] = [];
   for (const rc of ROAD_COORDS) {
-    for (let pos = -390; pos <= 390; pos += 56) {
+    for (let pos = -680; pos <= 680; pos += 56) {
       if (ROAD_COORDS.some((o) => Math.abs(pos - o) < 28)) continue;
       // Alternating sides along NS & EW roads
       const side = Math.abs(pos) % 112 < 56 ? 1 : -1;
       const lx = rc + side * (ROAD_HALF_WIDTH + 1.4);
       const lz = pos;
+      // Keep tunnel walls & portals clear of streetlamp poles!
+      if (isNearTunnelStructure(lx, lz, 3.5)) continue;
       const rot = side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
       lampTransforms.push(
         new THREE.Matrix4().compose(
@@ -898,7 +938,7 @@ export function buildCity(
     { x: 62, z: -190, scale: 1.35, rotY: 3.1 },
     { x: 196, z: -118, scale: 1.5, rotY: 1.2 },
     { x: -120, z: 438, scale: 1.35, rotY: 0.5 },
-    { x: 120, z: 438, scale: 1.35, rotY: 2.2 },
+    { x: 205, z: 438, scale: 1.35, rotY: 2.2 }, // Moved clear east of Bayshore Acoustic Tunnel!
     { x: 34, z: -34, scale: 1.15, rotY: 0.9 },
     { x: -34, z: -34, scale: 1.15, rotY: 2.4 },
   ];
@@ -1148,16 +1188,20 @@ export function buildCity(
   const vineGeo = new THREE.PlaneGeometry(11.5, 22.0);
   const vineInstSpots: THREE.Matrix4[] = [];
   layout.buildings.forEach((b, idx) => {
-    if (idx % 2 !== 0 && b.kind !== 'flagship') return;
-    const h = b.kind === 'glass' ? 38 : (b.kind === 'setback' ? 28 : 16);
+    if (b.kind === 'danchi') return; // Keep concrete apartment balconies clean & readable
+    if (idx % 2 !== 0 && b.kind !== 'flagship' && b.kind !== 'warehouse') return;
+    const h = b.kind === 'glass' ? 38 : (b.kind === 'setback' ? 28 : (b.kind === 'warehouse' ? 7.5 : 16));
     const fwd = new THREE.Vector3(Math.sin(b.rotY), 0, Math.cos(b.rotY));
-    const dist = b.kind === 'midrise' ? 8.6 : 12.6;
+    const dist = b.kind === 'midrise' || b.kind === 'warehouse' ? 8.4 : 12.6;
     const pos = new THREE.Vector3(b.x, h, b.z).addScaledVector(fwd, dist);
+    if (isNearTunnelStructure(pos.x, pos.z, 8.0)) return;
     vineInstSpots.push(
       new THREE.Matrix4().compose(
         pos,
         new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), b.rotY),
-        new THREE.Vector3(0.95 + (idx % 3) * 0.25, 0.85 + (idx % 4) * 0.22, 1)
+        b.kind === 'warehouse'
+          ? new THREE.Vector3(0.65, 0.45, 1)
+          : new THREE.Vector3(0.95 + (idx % 3) * 0.25, 0.85 + (idx % 4) * 0.22, 1)
       )
     );
   });
@@ -1205,15 +1249,15 @@ export function buildCity(
 
   // Surrounding Karst / Volcanic Mountain Amphitheater + Massive Horizon Waterfalls!
   const mtnPlacements: Array<[number, number, number, number, number]> = [
-    [0, -640, 0, 2.6, 1.45],
-    [-360, -560, 0.55, 2.2, 1.25],
-    [380, -560, -0.55, 2.3, 1.35],
-    [-640, -140, Math.PI * 0.48, 2.5, 1.15],
-    [640, -140, -Math.PI * 0.48, 2.5, 1.2],
-    [-620, 260, Math.PI * 0.56, 1.9, 0.95],
-    [620, 260, -Math.PI * 0.56, 1.9, 0.95],
-    [-420, 740, 0.2, 1.5, 0.85], // Dramatic coastal karst sea-stack in Tokyo Bay!
-    [430, 720, -0.3, 1.6, 0.9],
+    [0, -970, 0, 2.6, 1.45],
+    [-440, -930, 0.55, 2.2, 1.25],
+    [460, -930, -0.55, 2.3, 1.35],
+    [-960, -140, Math.PI * 0.48, 2.5, 1.15],
+    [960, -140, -Math.PI * 0.48, 2.5, 1.2],
+    [-920, 260, Math.PI * 0.56, 1.9, 0.95],
+    [920, 260, -Math.PI * 0.56, 1.9, 0.95],
+    [-420, 860, 0.2, 1.5, 0.85], // Dramatic coastal karst sea-stack in Tokyo Bay!
+    [430, 860, -0.3, 1.6, 0.9],
   ];
   for (const [mx, mz, ry, sx, sy] of mtnPlacements) {
     const mtn = assets.models.env.mountain_ridge.clone(true);
@@ -1227,20 +1271,20 @@ export function buildCity(
   }
   // Colossal distant mountain waterfalls plunging from the amphitheater!
   waterfalls.push(
-    { x: -165, yTop: 120, yBottom: 0, z: -565, width: 34, rotY: 0.15 },
-    { x: 185, yTop: 132, yBottom: 0, z: -560, width: 38, rotY: -0.15 },
-    { x: -575, yTop: 95, yBottom: 0, z: -120, width: 28, rotY: Math.PI * 0.48 },
-    { x: 575, yTop: 104, yBottom: 0, z: -140, width: 30, rotY: -Math.PI * 0.48 },
+    { x: -165, yTop: 120, yBottom: 0, z: -870, width: 34, rotY: 0.15 },
+    { x: 185, yTop: 132, yBottom: 0, z: -870, width: 38, rotY: -0.15 },
+    { x: -810, yTop: 95, yBottom: 0, z: -120, width: 28, rotY: Math.PI * 0.48 },
+    { x: 810, yTop: 104, yBottom: 0, z: -140, width: 30, rotY: -Math.PI * 0.48 },
   );
 
   // Bayfront Guardrail along promenade edge
-  const railCount = Math.floor(880 / 10);
+  const railCount = Math.floor(1520 / 10);
   const railGeo = new THREE.BoxGeometry(9.2, 0.18, 0.16);
   const railInst = new THREE.InstancedMesh(railGeo, expRailMat, railCount);
   const postGeo = new THREE.BoxGeometry(0.18, 1.05, 0.18);
   const postInst = new THREE.InstancedMesh(postGeo, expRailMat, railCount);
   for (let i = 0; i < railCount; i++) {
-    const rx = -435 + i * 10;
+    const rx = -760 + i * 10;
     railInst.setMatrixAt(i, new THREE.Matrix4().makeTranslation(rx, 0.96, BAY_WATER_Z - 7.5));
     postInst.setMatrixAt(i, new THREE.Matrix4().makeTranslation(rx - 4.6, 0.54, BAY_WATER_Z - 7.5));
   }
@@ -1304,6 +1348,172 @@ export function buildCity(
     eventBeacons.push({ id: ev.id, group: eg, ring });
   }
 
+  // -------------------------------------------------------------------------
+  // 10. Prompt 3 Districts: Acoustic Tunnels, Utility Poles + Catenary Cables,
+  //     Kaiyo Industrial Dock (Containers & Port Cranes) & Sidewalk Maintenance Bots!
+  // -------------------------------------------------------------------------
+  // A) Roofed Shuto Acoustic Tunnel Modules (with hazard curb walls & turbine fans!)
+  const tunnelLedMat = new THREE.MeshStandardMaterial({
+    color: 0xffdf9e,
+    emissive: new THREE.Color('#ffd078'),
+    emissiveIntensity: 3.4,
+  });
+  for (const tz of TUNNEL_ZONES) {
+    const segLen = tz.length / tz.segments;
+    for (let si = 0; si < tz.segments; si++) {
+      const offset = -tz.length * 0.5 + (si + 0.5) * segLen;
+      const seg = assets.models.env.tunnel_segment.clone(true);
+      seg.position.set(
+        tz.axis === 'ew' ? tz.cx + offset : tz.cx,
+        0,
+        tz.axis === 'ew' ? tz.cz : tz.cz + offset
+      );
+      seg.rotation.y = tz.axis === 'ew' ? Math.PI * 0.5 : 0;
+      seg.traverse((ch) => {
+        if (!(ch as THREE.Mesh).isMesh) return;
+        const m = ch as THREE.Mesh;
+        if (m.name.includes('tunnel_inner_walls')) m.material = tunnelWallMat;
+        else if (m.name.includes('tunnel_lights')) m.material = tunnelLedMat;
+      });
+      group.add(seg);
+    }
+  }
+
+  // B) Japanese Concrete Utility Poles (Instanced) + Sagging Catenary Overhead Cables!
+  const poleCount = layout.utilityPoles.length;
+  if (poleCount > 0) {
+    assets.models.env.utility_pole.traverse((ch) => {
+      if (!(ch as THREE.Mesh).isMesh) return;
+      const mesh = ch as THREE.Mesh;
+      const im = new THREE.InstancedMesh(mesh.geometry, mesh.material, poleCount);
+      layout.utilityPoles.forEach((up, i) => {
+        im.setMatrixAt(i, new THREE.Matrix4().compose(
+          new THREE.Vector3(up.x, 0.16, up.z),
+          new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), up.rotY),
+          new THREE.Vector3(1, 1, 1)
+        ));
+      });
+      im.instanceMatrix.needsUpdate = true;
+      group.add(im);
+    });
+
+    // Sagging catenary power lines grouped in a single super-fast LineSegments draw call!
+    const wireVerts: number[] = [];
+    const byGroup = new Map<number, typeof layout.utilityPoles>();
+    for (const p of layout.utilityPoles) {
+      if (!byGroup.has(p.groupId)) byGroup.set(p.groupId, []);
+      byGroup.get(p.groupId)!.push(p);
+    }
+    const segsPerWire = 6;
+    byGroup.forEach((poles) => {
+      for (let i = 0; i < poles.length - 1; i++) {
+        const a = poles[i];
+        const b = poles[i + 1];
+        if (Math.hypot(b.x - a.x, b.z - a.z) > 62) continue; // skip across wide intersections
+        for (const hOff of [8.2, 9.2]) {
+          for (const lat of [-0.95, 0.95]) {
+            const ox = Math.cos(a.rotY) * lat;
+            const oz = -Math.sin(a.rotY) * lat;
+            for (let s = 0; s < segsPerWire; s++) {
+              const t0 = s / segsPerWire;
+              const t1 = (s + 1) / segsPerWire;
+              const sag0 = 4 * t0 * (1 - t0) * 0.72;
+              const sag1 = 4 * t1 * (1 - t1) * 0.72;
+              wireVerts.push(
+                a.x + (b.x - a.x) * t0 + ox, hOff - sag0, a.z + (b.z - a.z) * t0 + oz,
+                a.x + (b.x - a.x) * t1 + ox, hOff - sag1, a.z + (b.z - a.z) * t1 + oz
+              );
+            }
+          }
+        }
+      }
+    });
+    const wireGeo = new THREE.BufferGeometry();
+    wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(wireVerts, 3));
+    const wireMat = new THREE.LineBasicMaterial({ color: 0x161a22, transparent: true, opacity: 0.72 });
+    group.add(new THREE.LineSegments(wireGeo, wireMat));
+  }
+
+  // C) Kaiyo Bayfront Industrial Shipping Containers (batched per logistics texture!)
+  for (let ti = 0; ti < containerMats.length; ti++) {
+    const items = layout.containers.filter((c) => c.texIdx === ti);
+    if (items.length === 0) continue;
+    assets.models.props.shipping_container.traverse((ch) => {
+      if (!(ch as THREE.Mesh).isMesh) return;
+      const mesh = ch as THREE.Mesh;
+      const mat = mesh.name.includes('container_body') ? containerMats[ti] : mesh.material;
+      const im = new THREE.InstancedMesh(mesh.geometry, mat, items.length);
+      items.forEach((c, i) => {
+        im.setMatrixAt(i, new THREE.Matrix4().compose(
+          new THREE.Vector3(c.x, c.y, c.z),
+          new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.rotY),
+          new THREE.Vector3(1, 1, 1)
+        ));
+      });
+      im.instanceMatrix.needsUpdate = true;
+      group.add(im);
+    });
+  }
+
+  // D) Towering Bayfront Port Container Gantry Cranes overlooking Tokyo Bay!
+  for (const cr of layout.cranes) {
+    const crane = assets.models.props.crane_gantry.clone(true);
+    crane.position.set(cr.x, 0.16, cr.z);
+    crane.rotation.y = cr.rotY;
+    group.add(crane);
+  }
+
+  // E) Autonomous Sidewalk Maintenance Bots gliding cleanly along sidewalks!
+  const maintBots: Array<{ root: THREE.Group; ax: number; az: number; bx: number; bz: number; speed: number; phase: number }> = [];
+  const botRoutes: Array<[number, number, number, number]> = [
+    [16.8, 32, 16.8, 128],
+    [-16.8, -32, -16.8, -128],
+    [32, 16.8, 120, 16.8],
+    [-130, 434, 60, 434],
+    [224, -40, 224, -150],
+    [-256, 20, -256, -80],
+  ];
+  botRoutes.forEach(([ax, az, bx, bz], i) => {
+    const bot = assets.models.props.maintenance_bot.clone(true);
+    bot.position.set(ax, 0.16, az);
+    group.add(bot);
+    maintBots.push({ root: bot, ax, az, bx, bz, speed: 0.08 + (i % 3) * 0.02, phase: i * 1.3 });
+  });
+
+  // F) Industrial Warehouse Smokestack Steam Plumes (Kaiyo Industrial Dock living atmosphere!)
+  const steamStacks: Array<{ x: number; y: number; z: number }> = [];
+  layout.buildings.forEach((b) => {
+    if (b.kind !== 'warehouse') return;
+    const cR = Math.cos(b.rotY);
+    const sR = Math.sin(b.rotY);
+    const lx = -6.0 * b.scale;
+    const lz = 4.2 * b.scale;
+    steamStacks.push({
+      x: b.x + lx * cR + lz * sR,
+      y: 21.8 * b.scale,
+      z: b.z - lx * sR + lz * cR,
+    });
+  });
+  const puffsPerStack = 4;
+  const totalSteam = steamStacks.length * puffsPerStack;
+  let steamMesh: THREE.InstancedMesh | null = null;
+  if (totalSteam > 0) {
+    const steamMat = new THREE.MeshBasicMaterial({
+      map: tex.smokePuff,
+      color: 0xcbd5e1,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+    });
+    steamMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), steamMat, totalSteam);
+    steamMesh.frustumCulled = false;
+    group.add(steamMesh);
+  }
+  const tmpSteamM = new THREE.Matrix4();
+  const tmpSteamS = new THREE.Vector3();
+  const tmpSteamQ = new THREE.Quaternion();
+  const tmpSteamP = new THREE.Vector3();
+
   // Active Race Checkpoint Group (populated dynamically by GameEngine)
   const checkpointGroup = new THREE.Group();
   group.add(checkpointGroup);
@@ -1319,25 +1529,61 @@ export function buildCity(
     eventBeacons,
     waterfalls,
     checkpointGroup,
-    updateDynamic(elapsed: number, neonBoost: number, wetness: number, rainIntensity: number) {
+    updateDynamic(elapsed: number, neonBoost: number, wetness: number, rainIntensity: number, windSpeed = 4.0) {
       for (const w of wetRoadSystems) {
         w.setWeather(wetness, rainIntensity);
       }
+      // Update GPU wind-driven vertex sway across every tree, fern, bamboo & hanging vine!
+      uWindStrength.value = Math.min(2.2, 0.25 + windSpeed * 0.12);
+
+      // Drift industrial dock smokestack steam plumes gently downwind!
+      if (steamMesh) {
+        let si = 0;
+        const wDrift = Math.max(2.0, windSpeed * 0.9);
+        for (let k = 0; k < steamStacks.length; k++) {
+          const st = steamStacks[k];
+          for (let j = 0; j < puffsPerStack; j++) {
+            const life = (elapsed * 0.22 + j / puffsPerStack + k * 0.17) % 1.0;
+            const sc = 3.2 + life * 11.5;
+            tmpSteamP.set(st.x - life * wDrift * 1.4, st.y + life * 16.0, st.z - life * wDrift * 0.8);
+            tmpSteamS.set(sc, sc * 0.8, 1);
+            tmpSteamQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), elapsed * 0.1 + j);
+            tmpSteamM.compose(tmpSteamP, tmpSteamQ, tmpSteamS);
+            steamMesh.setMatrixAt(si++, tmpSteamM);
+          }
+        }
+        steamMesh.instanceMatrix.needsUpdate = true;
+      }
+
+      // Animate autonomous sidewalk maintenance bots smoothly back and forth
+      for (const b of maintBots) {
+        const ping = 0.5 - 0.5 * Math.cos(elapsed * b.speed * Math.PI + b.phase);
+        const goingFwd = Math.sin(elapsed * b.speed * Math.PI + b.phase) >= 0;
+        const x = b.ax + (b.bx - b.ax) * ping;
+        const z = b.az + (b.bz - b.az) * ping;
+        b.root.position.set(x, 0.16, z);
+        const dx = (b.bx - b.ax) * (goingFwd ? 1 : -1);
+        const dz = (b.bz - b.az) * (goingFwd ? 1 : -1);
+        b.root.rotation.y = Math.atan2(-dx, -dz);
+      }
+
       // Disable interior window glow completely in bright Tokyo Morning!
       for (const item of emissiveMaterials) {
         item.mat.emissiveIntensity = item.baseIntensity * neonBoost;
       }
-      // Also make arcade/glass facades turn realistic matte daylight glass in Tokyo Morning
+      // Also make arcade/glass/danchi facades turn realistic matte daylight glass in Clear Skies
       const isDay = neonBoost < 0.2;
       facArcMat.emissiveIntensity = isDay ? 0.0 : 1.25 * neonBoost;
       facGlassMat.emissiveIntensity = isDay ? 0.0 : 1.25 * neonBoost;
       facConcMat.emissiveIntensity = isDay ? 0.0 : 0.92 * neonBoost;
       facTileMat.emissiveIntensity = isDay ? 0.0 : 1.05 * neonBoost;
+      facDanchiMat.emissiveIntensity = isDay ? 0.0 : 0.85 * neonBoost;
       // Lift glass/concrete daylight tint slightly so daytime skyscrapers reflect sunlit sky cleanly
       facGlassMat.color.setHex(isDay ? 0xb8cde3 : 0xffffff);
       facConcMat.color.setHex(isDay ? 0xe5e5e8 : 0xffffff);
       facTileMat.color.setHex(isDay ? 0xe6ddd4 : 0xffffff);
       facArcMat.color.setHex(isDay ? 0xc8ccd6 : 0xffffff);
+      facDanchiMat.color.setHex(isDay ? 0xe6e4de : 0xffffff);
 
       // Subtle animated pulse on wet puddle glow pools
       const poolOpacity = Math.max(0, (neonBoost - 0.55) * 0.14 * (0.35 + wetness * 0.85));

@@ -131,20 +131,21 @@ export class WaterAndNatureFX {
 
     const riverMat = new THREE.MeshStandardNodeMaterial();
     riverMat.transparent = true;
-    riverMat.roughness = 0.05;
-    riverMat.metalness = 0.55;
+    riverMat.roughness = 0.14;
+    riverMat.metalness = 0.16;
     riverMat.colorNode = Fn(() => {
       const wp = positionWorld.xz;
       const w1 = sin(wp.y.mul(0.28).add(time.mul(2.1))).mul(cos(wp.x.mul(0.22).sub(time.mul(1.4))));
       const w2 = sin(wp.x.mul(0.45).add(wp.y.mul(0.32)).add(time.mul(2.8)));
       const rip = w1.mul(0.5).add(w2.mul(0.5)).mul(0.5).add(0.5);
       const vd = normalize(cameraPosition.sub(positionWorld));
-      const fres = pow(float(1.0).sub(clamp(dot(vec3(0.0, 1.0, 0.0), vd), 0.0, 1.0)), 2.2);
-      const emerald = vec3(0.04, 0.56, 0.48);
-      const foam = vec3(0.48, 0.96, 0.94);
-      return mix(emerald, foam, fres.mul(0.48).add(rip.mul(0.34)));
+      const fres = pow(float(1.0).sub(clamp(dot(vec3(0.0, 1.0, 0.0), vd), 0.0, 1.0)), 2.6);
+      const emerald = vec3(0.02, 0.44, 0.39);
+      const foam = vec3(0.28, 0.88, 0.84);
+      return mix(emerald, foam, fres.mul(0.34).add(rip.mul(0.32)));
     })();
-    riverMat.opacityNode = float(0.76);
+    riverMat.emissiveNode = vec3(0.015, 0.16, 0.14);
+    riverMat.opacityNode = float(0.84);
     const riverSurf = new THREE.Mesh(new THREE.PlaneGeometry(54, 150), riverMat);
     riverSurf.rotation.x = -Math.PI / 2;
     riverSurf.position.set(118, 0.22, -132); // Cleanly visible above ground plane (y=0) right beneath arched bridge!
@@ -239,7 +240,7 @@ export class WaterAndNatureFX {
     this.mistMesh.instanceMatrix.needsUpdate = true;
 
     // Gentle volumetric god-ray visibility matched to time/rain atmosphere
-    const rOp = neonBoost < 0.2 ? 0.038 : (neonBoost > 1.0 ? 0.048 : 0.062);
+    const rOp = neonBoost < 0.2 ? 0.020 : (neonBoost > 1.0 ? 0.028 : 0.032);
     for (const rm of this.rayMats) rm.opacity = rOp;
 
     // Floating glowing forest spores

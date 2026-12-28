@@ -22,6 +22,7 @@ interface DragonInstance {
   trailR: THREE.Line;
   histL: THREE.Vector3[];
   histR: THREE.Vector3[];
+  trailInit: boolean;
 }
 
 interface MechAgent {
@@ -122,6 +123,11 @@ export class CyberLifeSystem {
         scale: 0.92, center: new THREE.Vector3(-125, 0, -160), rx: 180, rz: 145, baseY: 88, speed: 0.19, phase: 2.8,
         figure8: true, energyColor: 0xff5a22, armorTint: 0x3b1820,
       },
+      // Sora-03: Distant high-altitude emerald sentinel gliding across the far mountain amphitheater for scale!
+      {
+        scale: 1.32, center: new THREE.Vector3(60, 0, -340), rx: 280, rz: 120, baseY: 132, speed: 0.13, phase: 4.9,
+        figure8: false, energyColor: 0x22ffbb, armorTint: 0x162b2c,
+      },
     ];
 
     for (const cfg of dragonConfigs) {
@@ -197,6 +203,7 @@ export class CyberLifeSystem {
         orbitCenter: cfg.center, rx: cfg.rx, rz: cfg.rz, baseY: cfg.baseY,
         speed: cfg.speed, phase: cfg.phase, figure8: cfg.figure8,
         trailL: tL.line, trailR: tR.line, histL: tL.pts, histR: tR.pts,
+        trailInit: false,
       });
     }
 
@@ -333,7 +340,7 @@ export class CyberLifeSystem {
       const isBay = i >= 12;
       this.cranes.push({
         root: clone, wingL, wingR,
-        center: isBay ? new THREE.Vector3(0, 0, 480) : new THREE.Vector3(118, 0, -132),
+        center: isBay ? new THREE.Vector3(0, 0, 800) : new THREE.Vector3(118, 0, -132),
         radius: isBay ? 85 + (i % 5) * 28 : 44 + (i % 6) * 14,
         y: isBay ? 24 + (i % 4) * 6 : 22 + (i % 5) * 5.5,
         speed: 0.28 + (i % 4) * 0.08,
@@ -367,6 +374,15 @@ export class CyberLifeSystem {
         phase: i * 0.9,
       });
     }
+  }
+
+  public getNearestDragonDistance(px: number, py: number, pz: number): number {
+    let best = 9999;
+    for (const d of this.dragons) {
+      const dist = d.root.position.distanceTo(this.tmpV.set(px, py, pz));
+      if (dist < best) best = dist;
+    }
+    return best;
   }
 
   public update(dt: number, elapsed: number) {
@@ -414,12 +430,21 @@ export class CyberLifeSystem {
       const rx = tipR.x, ry = tipR.y, rz = tipR.z;
       const attrL = d.trailL.geometry.attributes.position as THREE.BufferAttribute;
       const attrR = d.trailR.geometry.attributes.position as THREE.BufferAttribute;
-      for (let i = attrL.count - 1; i > 0; i--) {
-        attrL.setXYZ(i, attrL.getX(i - 1), attrL.getY(i - 1), attrL.getZ(i - 1));
-        attrR.setXYZ(i, attrR.getX(i - 1), attrR.getY(i - 1), attrR.getZ(i - 1));
+      if (!d.trailInit) {
+        // Seed all 22 points at the wingtip on frame 1 so trails NEVER streak to (0, 0, 0)!
+        for (let i = 0; i < attrL.count; i++) {
+          attrL.setXYZ(i, lx, ly, lz);
+          attrR.setXYZ(i, rx, ry, rz);
+        }
+        d.trailInit = true;
+      } else {
+        for (let i = attrL.count - 1; i > 0; i--) {
+          attrL.setXYZ(i, attrL.getX(i - 1), attrL.getY(i - 1), attrL.getZ(i - 1));
+          attrR.setXYZ(i, attrR.getX(i - 1), attrR.getY(i - 1), attrR.getZ(i - 1));
+        }
+        attrL.setXYZ(0, lx, ly, lz);
+        attrR.setXYZ(0, rx, ry, rz);
       }
-      attrL.setXYZ(0, lx, ly, lz);
-      attrR.setXYZ(0, rx, ry, rz);
       attrL.needsUpdate = true;
       attrR.needsUpdate = true;
     }

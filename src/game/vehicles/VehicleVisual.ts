@@ -16,7 +16,7 @@ export class VehicleVisual {
   readonly root = new THREE.Group();
   private bodyPivot = new THREE.Group();
   private model: THREE.Group | null = null;
-  private paintMats: THREE.MeshPhysicalMaterial[] = [];
+  private paintMats: Array<THREE.MeshStandardMaterial & { clearcoatRoughness?: number }> = [];
   private brakeMats: THREE.MeshStandardMaterial[] = [];
   private headlightMats: THREE.MeshStandardMaterial[] = [];
   private tailMats: THREE.MeshStandardMaterial[] = [];
@@ -28,8 +28,14 @@ export class VehicleVisual {
   private spotR: THREE.SpotLight | null = null;
   private groundBeam: THREE.Mesh | null = null;
   private flames: THREE.Mesh[] = [];
+  private signalLMats: THREE.MeshBasicMaterial[] = [];
+  private signalRMats: THREE.MeshBasicMaterial[] = [];
+  private reverseMat: THREE.MeshBasicMaterial;
+  private dashGlow: THREE.Mesh;
   private contactShadow: THREE.Mesh;
+  private shadowTex: THREE.CanvasTexture;
   private plateTex: THREE.Texture | null = null;
+  private glassMats: THREE.MeshPhysicalMaterial[] = [];
 
   constructor(private isPlayer: boolean, flareTex?: THREE.Texture, plateTex?: THREE.Texture) {
     this.root.add(this.bodyPivot);
@@ -48,6 +54,7 @@ export class VehicleVisual {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 128, 256);
     const sTex = new THREE.CanvasTexture(shadowCanvas);
+    this.shadowTex = sTex;
     this.contactShadow = new THREE.Mesh(
       new THREE.PlaneGeometry(2.55, 5.15),
       new THREE.MeshBasicMaterial({ map: sTex, transparent: true, depthWrite: false, opacity: 0.78 })
@@ -103,9 +110,36 @@ export class VehicleVisual {
       this.bodyPivot.add(f);
       this.flames.push(f);
     }
+
+    // Amber turn signals (front & rear corners!) + bright white reverse LEDs + interior cockpit dash bar!
+    const sigGeo = new THREE.BoxGeometry(0.18, 0.055, 0.06);
+    const sigLMat = new THREE.MeshBasicMaterial({ color: 0xffaa18, transparent: true, opacity: 0.12 });
+    const sigRMat = new THREE.MeshBasicMaterial({ color: 0xffaa18, transparent: true, opacity: 0.12 });
+    this.signalLMats.push(sigLMat);
+    this.signalRMats.push(sigRMat);
+    for (const zPos of [-2.18, 2.18]) {
+      const mL = new THREE.Mesh(sigGeo, sigLMat);
+      mL.position.set(-0.78, 0.56, zPos);
+      const mR = new THREE.Mesh(sigGeo, sigRMat);
+      mR.position.set(0.78, 0.56, zPos);
+      this.bodyPivot.add(mL, mR);
+    }
+    this.reverseMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.15 });
+    const revGeo = new THREE.BoxGeometry(0.24, 0.055, 0.06);
+    for (const sx of [-0.46, 0.46]) {
+      const rm = new THREE.Mesh(revGeo, this.reverseMat);
+      rm.position.set(sx, 0.62, 2.20);
+      this.bodyPivot.add(rm);
+    }
+    this.dashGlow = new THREE.Mesh(
+      new THREE.BoxGeometry(0.92, 0.06, 0.08),
+      new THREE.MeshBasicMaterial({ color: 0x38d8ff, transparent: true, opacity: 0.72 })
+    );
+    this.dashGlow.position.set(0, 0.88, -0.58);
+    this.bodyPivot.add(this.dashGlow);
   }
 
-  public setModel(template: THREE.Group, paintHex: string) {
+  public setModel(template: THREE.Group, paintHex: string, modelYawOffset = 0) {
     if (this.model) {
       this.bodyPivot.remove(this.model);
     }
@@ -113,11 +147,30 @@ export class VehicleVisual {
     this.brakeMats = [];
     this.headlightMats = [];
     this.tailMats = [];
+    this.glassMats = [];
     this.steerNodes = [];
     this.wheelNodes = [];
     this.baseWheelY = [];
 
     const clone = template.clone(true);
+    clone.updateMatrixWorld(true);
+    let bounds = new THREE.Box3().setFromObject(clone);
+    let dimensions = bounds.getSize(new THREE.Vector3());
+    const axisYaw = dimensions.x > dimensions.z ? Math.PI / 2 : 0;
+    clone.rotation.y = axisYaw + modelYawOffset;
+    clone.updateMatrixWorld(true);
+    bounds = new THREE.Box3().setFromObject(clone);
+    dimensions = bounds.getSize(new THREE.Vector3());
+    const targetLength = 4.45;
+    clone.scale.setScalar(targetLength / Math.max(dimensions.z, 0.001));
+    clone.updateMatrixWorld(true);
+    bounds = new THREE.Box3().setFromObject(clone);
+    const center = bounds.getCenter(new THREE.Vector3());
+    clone.position.x -= center.x;
+    clone.position.y -= bounds.min.y;
+    clone.position.z -= center.z;
+
+    const paintMaterialCache = new Map<THREE.Material, THREE.MeshStandardMaterial & { clearcoatRoughness?: number }>();
     clone.traverse((ch) => {
       if (ch.name === 'steer_fl' || ch.name === 'steer_fr') {
         this.steerNodes.push(ch);
@@ -130,53 +183,85 @@ export class VehicleVisual {
       const mesh = ch as THREE.Mesh;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      const orig = mesh.material as THREE.MeshStandardMaterial;
-      const mn = orig?.name || '';
+      const originalMaterials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const updatedMaterials = originalMaterials.map((material) => {
+        const orig = material as THREE.MeshStandardMaterial;
+        const mn = (orig?.name || '').toLowerCase();
+        const objectName = ch.name.toLowerCase();
+        const bodyLabel = `${mn} ${objectName}`.normalize('NFKD').replace(/[\s_-]/g, '');
+        const excludesPaint = /(black|trim|carbon|stripe|accent|glass|window|wheel|rim|brake|decal|plate|light|lamp|mirror|tire|tyre)/.test(bodyLabel);
+        const hasPaintMaterial = /(paintbody|bodycolou?r|bodycolor|carpaint|paintjob|pintura)/.test(bodyLabel);
+        const isBodyPart = /(^|[^a-z])(body|hood|fender|bumper|door|trunk|roof)([^a-z]|$)/.test(objectName);
 
-      if (mn.includes('paint_body')) {
-        // Upgrade hero car paint to glossy metallic clearcoat MeshPhysicalMaterial!
-        const pm = new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color(paintHex),
-          metalness: 0.72,
-          roughness: 0.22,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.04,
-          reflectivity: 1.0,
-          envMapIntensity: 1.9,
-        });
-        mesh.material = pm;
-        this.paintMats.push(pm);
-      } else if (mn.includes('license_plate')) {
-        mesh.material = new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.6 });
-      } else if (mn.includes('car_glass')) {
-        mesh.material = new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#0a1220'),
-          metalness: 0.25,
-          roughness: 0.04,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.02,
-          transparent: true,
-          opacity: 0.82,
-        });
-      } else if (mn.includes('brake_lights')) {
-        const bm = orig.clone();
-        bm.emissive = new THREE.Color('#ff1018');
-        bm.emissiveIntensity = 1.1;
-        mesh.material = bm;
-        this.brakeMats.push(bm);
-      } else if (mn.includes('headlights_led')) {
-        const hm = orig.clone();
-        hm.emissive = new THREE.Color('#f4f9ff');
-        hm.emissiveIntensity = 6.5;
-        mesh.material = hm;
-        this.headlightMats.push(hm);
-      } else if (mn.includes('taillights_led')) {
-        const tm = orig.clone();
-        tm.emissive = new THREE.Color('#ff1822');
-        tm.emissiveIntensity = 3.2;
-        mesh.material = tm;
-        this.tailMats.push(tm);
-      }
+        if (mn.includes('paint_body')) {
+          const cached = paintMaterialCache.get(material);
+          if (cached) return cached;
+          const pm = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(paintHex),
+            metalness: 0.72,
+            roughness: 0.22,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.04,
+            reflectivity: 1.0,
+            envMapIntensity: 1.9,
+          });
+          paintMaterialCache.set(material, pm);
+          this.paintMats.push(pm);
+          return pm;
+        }
+
+        if (!excludesPaint && (hasPaintMaterial || isBodyPart)) {
+          const cached = paintMaterialCache.get(material);
+          if (cached) return cached;
+          const pm = orig.clone() as THREE.MeshStandardMaterial & { clearcoatRoughness?: number };
+          pm.color.set(paintHex);
+          pm.metalness = Math.max(pm.metalness || 0, 0.58);
+          pm.roughness = Math.min(pm.roughness || 0.32, 0.38);
+          pm.clearcoatRoughness = 0.05;
+          pm.envMapIntensity = Math.max(pm.envMapIntensity || 0, 1.4);
+          paintMaterialCache.set(material, pm);
+          this.paintMats.push(pm);
+          return pm;
+        }
+
+        if (mn.includes('license_plate')) return new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.6 });
+        if (mn.includes('car_glass')) {
+          const gm = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color('#0a1220'),
+            metalness: 0.25,
+            roughness: 0.04,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.02,
+            transparent: true,
+            opacity: 0.82,
+          });
+          this.glassMats.push(gm);
+          return gm;
+        }
+        if (mn.includes('brake_lights')) {
+          const bm = orig.clone();
+          bm.emissive = new THREE.Color('#ff1018');
+          bm.emissiveIntensity = 1.1;
+          this.brakeMats.push(bm);
+          return bm;
+        }
+        if (mn.includes('headlights_led')) {
+          const hm = orig.clone();
+          hm.emissive = new THREE.Color('#f4f9ff');
+          hm.emissiveIntensity = 6.5;
+          this.headlightMats.push(hm);
+          return hm;
+        }
+        if (mn.includes('taillights_led')) {
+          const tm = orig.clone();
+          tm.emissive = new THREE.Color('#ff1822');
+          tm.emissiveIntensity = 3.2;
+          this.tailMats.push(tm);
+          return tm;
+        }
+        return material;
+      });
+      mesh.material = Array.isArray(mesh.material) ? updatedMaterials : updatedMaterials[0];
     });
 
     this.model = clone;
@@ -188,7 +273,7 @@ export class VehicleVisual {
       if (oldPlate) this.bodyPivot.remove(oldPlate);
       const plateMesh = clone.getObjectByName('license_plate') as THREE.Mesh | undefined;
       let plateY = 0.50;
-      let plateZ = 2.38;
+      let plateZ = modelYawOffset === 0 ? 2.38 : -2.38;
       if (plateMesh && plateMesh.geometry) {
         plateMesh.geometry.computeBoundingBox();
         const bb = plateMesh.geometry.boundingBox;
@@ -213,26 +298,48 @@ export class VehicleVisual {
     }
   }
 
-  public syncFromPhysics(p: VehiclePhysics, headlightsOn: boolean, elapsed: number) {
+  public syncFromPhysics(p: VehiclePhysics, headlightsOn: boolean, elapsed: number, wetness = 0.0) {
     this.root.position.set(p.x, p.y, p.z);
     this.root.rotation.set(0, p.heading, 0);
 
-    // Body pitch (squat/dive), roll, heave
+    // Body pitch (squat/dive), roll, heave + subtle fender tilt when heavily damaged
+    const dmgTilt = p.damage > 0.35 ? (p.damage - 0.35) * 0.022 : 0;
     this.bodyPivot.position.y = p.heave;
-    this.bodyPivot.rotation.set(p.pitch, 0, p.roll);
+    this.bodyPivot.rotation.set(p.pitch + dmgTilt, 0, p.roll - dmgTilt * 0.6);
 
     // Steering knuckles
     for (const sn of this.steerNodes) {
       sn.rotation.y = p.steerAngle;
     }
 
-    // Spinning wheels + suspension travel
+    // Spinning wheels + suspension travel + subtle sidewall tire squash deformation!
     for (let i = 0; i < this.wheelNodes.length; i++) {
       const wn = this.wheelNodes[i];
       wn.rotation.x = p.wheelSpin;
       const comp = p.wheelCompress[i] ?? 0;
+      const squash = p.tireSquash[i] ?? 0;
       wn.position.y = this.baseWheelY[i] - comp * 0.55;
+      wn.scale.set(1.0 + squash * 0.35, 1.0 - squash * 0.52, 1.0 - squash * 0.52);
     }
+
+    // Dynamic rain-sheen clearcoat & glass response (+ subtle paint dulling under heavy damage!)
+    const targetCoatRough = Math.max(0.015, 0.075 - wetness * 0.055 + p.damage * 0.08);
+    const targetBodyRough = Math.max(0.14, 0.24 - wetness * 0.08 + p.damage * 0.16);
+    for (const pm of this.paintMats) {
+      pm.clearcoatRoughness = targetCoatRough;
+      pm.roughness = targetBodyRough;
+      pm.envMapIntensity = 1.65 + wetness * 0.55;
+    }
+    for (const gm of this.glassMats) {
+      gm.roughness = Math.max(0.02, 0.055 - wetness * 0.032);
+    }
+
+    // Brake light, amber turn signal blink, and white reverse LEDs!
+    const blink = Math.floor(elapsed * 2.6) % 2 === 0;
+    for (const sm of this.signalLMats) sm.opacity = p.turnSignal === -1 && blink ? 1.0 : 0.08;
+    for (const sm of this.signalRMats) sm.opacity = p.turnSignal === 1 && blink ? 1.0 : 0.08;
+    this.reverseMat.opacity = p.reversing ? 1.0 : 0.06;
+    this.dashGlow.visible = headlightsOn || p.speedKmh > 10;
 
     // Brake light flare
     for (const bm of this.brakeMats) {
@@ -275,5 +382,19 @@ export class VehicleVisual {
     const l = new THREE.Vector3(-spec.trackRear * 0.5, 0.08, spec.rearZ).applyMatrix4(this.root.matrixWorld);
     const r = new THREE.Vector3(spec.trackRear * 0.5, 0.08, spec.rearZ).applyMatrix4(this.root.matrixWorld);
     return [l, r];
+  }
+
+  public dispose() {
+    this.shadowTex.dispose();
+    (this.contactShadow.material as THREE.Material).dispose();
+    this.contactShadow.geometry.dispose();
+    this.reverseMat.dispose();
+    for (const m of this.signalLMats) m.dispose();
+    for (const m of this.signalRMats) m.dispose();
+    for (const pm of this.paintMats) pm.dispose();
+    for (const gm of this.glassMats) gm.dispose();
+    for (const bm of this.brakeMats) bm.dispose();
+    for (const hm of this.headlightMats) hm.dispose();
+    for (const tm of this.tailMats) tm.dispose();
   }
 }
